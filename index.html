@@ -147,7 +147,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.11.0';
+const APP_VERSION = '8.11.1';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -373,7 +373,7 @@ function accFlow(id){
 const UVT = {2025:49799, 2026:52374}; // DIAN: Res. 000238 de 2025 para 2026
 const uvtOf = y => UVT[y] || UVT[Math.max(...Object.keys(UVT).map(Number).filter(k=>k<=y))] || UVT[2026];
 const GMF_MODES = {paga:'Paga 4x1000', exenta:'Exenta (la marcada en el banco)', bajo:'Bajo monto (Nequi/DaviPlata con topes)'};
-const isDebit = t => isOut(t) || t.type==='fix' || t.type==='sp' || t.type==='tr';
+const isDebit = t => isOut(t) || t.type==='fix' || t.type==='sp' || isMove(t);
 /* ---------- BOLSILLOS ----------
    Dividen la plata de una cuenta (débito, billetera o efectivo). "Disponible" es lo que no está en ningún bolsillo.
    Cada movimiento puede llevar pk (bolsillo de la cuenta de origen o de llegada) y pkTo (bolsillo de llegada al mover).
@@ -397,7 +397,7 @@ const pocketById = (a,id) => pocketsOf(a).find(p=>p.id===id);
 function calcGmf(t){
   if(!t.acc || !isDebit(t)) return 0;
   const a=accById(t.acc); if(!a || !(a.type==='deb'||a.type==='bil') || !a.gmf || !a.gmfFrom || t.date<a.gmfFrom) return 0;
-  if(t.type==='tr'){ const to=accById(t.to); if(to && to.bank===a.bank && to.type!=='efe') return 0; } // entre tus cuentas del mismo banco no se cobra
+  if(isMove(t)){ const to=accById(t.to); if(to && to.bank===a.bank && to.type!=='efe') return 0; } // entre cuentas del mismo banco (o bolsillos de la misma cuenta) no se cobra
   if(a.gmf==='paga') return Math.round(t.amount*4/1000);
   const lim=(a.gmf==='bajo'?65:350)*uvtOf(+t.date.slice(0,4)), ym=t.date.slice(0,7);
   let prev=0; for(const x of S.tx) if(x!==t && x.acc===a.id && isDebit(x) && x.date.slice(0,7)===ym && (x.date<t.date || (x.date===t.date && (x.ts||0)<(t.ts||0)))) prev+=x.amount;
@@ -629,6 +629,25 @@ function spMigrate(d){
   d.items=Array.isArray(d.items)?d.items:[]; d.del=d.del||{}; return d;
 }
 function spRecs(d){ const r=d.items.map(o=>['i:'+o.id,o]); r.push(['meta',d.meta]); return r; }
+/* Lo que se anota en Casa puede reflejarse en tus cuentas (gasto pagado con tu tarjeta, préstamo, aporte).
+   Si la otra persona luego cambia el monto o la fecha, o borra ese registro, tu reflejo se ajusta solo. */
+function reconcileMirrors(){
+  const idx=new Map(), dels=new Set();
+  for(const s of Spaces.list()){ const d=Spaces.data(s.id); if(!d) continue; d.items.forEach(x=>idx.set(x.id,x)); for(const k in (d.del||{})) if(k.startsWith('i:')) dels.add(k.slice(2)); }
+  const me=myEmail(); let ch=false;
+  const out=[];
+  for(const t of S.tx){
+    if(!t.spaceRef){ out.push(t); continue; }
+    const x=idx.get(t.spaceRef);
+    if(!x){ if(dels.has(t.spaceRef)){ ch=true; continue; } out.push(t); continue; }
+    // si cambió quién presta o recibe y ya no te toca, el reflejo sobra
+    if((t.type==='plo'||t.type==='prp') && me && t.out!==(x.from===me)){ ch=true; continue; }
+    if(t.amount!==x.amount || t.date!==x.date){ ch=true; const n=Object.assign({},t,{amount:x.amount,date:x.date}); delete n.gmf; out.push(n); continue; }
+    out.push(t);
+  }
+  if(ch){ S.tx=out; save(); }
+  return ch;
+}
 function spMap(d){ const m=new Map(); for(const [k,o] of spRecs(d)) m.set(k,sig(o)); return m; }
 function spMerge(L,R){
   L=spMigrate(L); R=spMigrate(R);
@@ -1661,6 +1680,7 @@ function renderModal(){
   $('#modal').innerHTML=`<div class="bg" data-a="bgClose"><div class="sheet"><div class="grab"></div>${body}</div></div>`;
 }
 function closeModal(fromPop){
+  if(!ui.modal && !fromPop){ renderModal(); return; } // nada abierto: no retroceder (sacaría de la app)
   if(ui.tmpCash){ const id=ui.tmpCash; ui.tmpCash=null; if(!S.tx.some(t=>t.acc===id||t.to===id)){ S.accounts=S.accounts.filter(a=>a.id!==id); save(); setTimeout(()=>{ if(!ui.modal) render(); },0); } }
   ui.modal=null; ui.form=null; ui.aform=null; ui.sform=null; ui.pform=null; modalCb=null; renderModal();
   if(pendingRender){ pendingRender=false; render(); }
@@ -2387,6 +2407,7 @@ const Sync = {
       await this.weekly(body);
       let spCh=false;
       for(const sp of Spaces.list()) spCh=(await this.syncSpace(sp))||spCh;
+      if(spCh) spCh=reconcileMirrors()||spCh;
       const raced=(this.gen||0)!==g0; // hubo cambios mientras subía: se vuelve a subir
       this.st.dirty=raced; this.st.lastSync=Date.now(); this.err='';
       if(raced){ Spaces.list().forEach(x=>x.dirty=true); Spaces.saveList(); setTimeout(()=>this.auto(),1500); }
