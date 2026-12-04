@@ -147,7 +147,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.12.0';
+const APP_VERSION = '8.13.0';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -243,6 +243,11 @@ function load(){
   return defState();
 }
 let S = load();
+/* Al mirar las finanzas de otra persona (con su código), S pasa a ser lo de ella y lo tuyo queda en MY.
+   mine() siempre devuelve lo tuyo; devS() son tus ajustes de este celular (tema, PIN, Drive). */
+let MY = null;
+const mine = () => MY || S;
+const devS = () => mine().settings;
 /* Cada registro lleva "u" (momento del último cambio) y los borrados quedan anotados en S.del.
    Así se pueden mezclar los datos de varios dispositivos sin perder nada. */
 function recordsOf(s){
@@ -268,14 +273,14 @@ function buildMap(s){
 }
 let prevMap = buildMap(S);
 function stamp(){
-  const now=Date.now(), cur=new Map(), years=new Set(), ny=new Map(); let changed=false;
+  const now=Date.now(), cur=new Map(), years=new Set(), ny=new Map(), keys=[]; let changed=false;
   for(const [k,o] of recordsOf(S)){
     const isTx=k[0]==='t'&&k[1]===':', j=isTx?sigTx(o):sig(o); cur.set(k,j);
     if(isTx) ny.set(k,(o.date||'').slice(0,4));
-    if(prevMap.get(k)!==j){ o.u=now; delete S.del[k]; changed=true; if(isTx){ years.add((o.date||'').slice(0,4)); if(prevYears.has(k)) years.add(prevYears.get(k)); } }
+    if(prevMap.get(k)!==j){ keys.push([k,prevMap.has(k)?'edit':'add',o]); o.u=now; delete S.del[k]; changed=true; if(isTx){ years.add((o.date||'').slice(0,4)); if(prevYears.has(k)) years.add(prevYears.get(k)); } }
   }
-  for(const k of prevMap.keys()) if(!cur.has(k)){ S.del[k]=now; changed=true; if(prevYears.has(k)) years.add(prevYears.get(k)); }
-  prevMap=cur; prevYears=ny; return {changed, years};
+  for(const k of prevMap.keys()) if(!cur.has(k)){ let old=null; try{ old=JSON.parse(prevMap.get(k)); }catch(e){} keys.push([k,'del',old]); S.del[k]=now; changed=true; if(prevYears.has(k)) years.add(prevYears.get(k)); }
+  prevMap=cur; prevYears=ny; return {changed, years, keys};
 }
 // years: Set de años a reescribir (vacío = solo lo general). Sin argumento = todo.
 function persist(years){
@@ -286,6 +291,7 @@ function persist(years){
     let legacy=null; if(storedYears===null){ legacy=localStorage.getItem(KEY); if(legacy!==null) localStorage.removeItem(KEY); }
     try{
     const byYear={};
+    const S=mine();
     if(full){ for(const t of S.tx){ const y=(t.date||'').slice(0,4); (byYear[y]=byYear[y]||[]).push(t); } }
     else if(years.size){ for(const y of years) byYear[y]=[]; for(const t of S.tx){ const y=(t.date||'').slice(0,4); if(years.has(y)) byYear[y].push(t); } }
     const keep=new Set(full?[]:(storedYears||[]));
@@ -297,7 +303,9 @@ function persist(years){
     }catch(e){ if(legacy!==null){ try{ localStorage.setItem(KEY,legacy); }catch(_){} } throw e; }
   }catch(e){ toast('⚠️ No se pudo guardar: '+e.message+'. Haz un respaldo en Más › Ajustes.'); }
 }
-function save(){ for(let i=0;i<S.tx.length;i++){ const t=S.tx[i]; if(t.gmf===undefined) S.tx[i]=Object.assign({},t,{gmf:calcGmf(t)}); } const r=stamp(); persist(r.years); if(r.changed && typeof Sync!=='undefined') Sync.changed(); }
+function save(){ for(let i=0;i<S.tx.length;i++){ const t=S.tx[i]; if(t.gmf===undefined) S.tx[i]=Object.assign({},t,{gmf:calcGmf(t)}); } const r=stamp();
+  if(MY){ Peers.saved(r); return; } // estás en las finanzas de otra persona: se guarda en su copia
+  persist(r.years); if(r.changed && typeof Sync!=='undefined') Sync.changed(); }
 // Resultados guardados en memoria hasta el próximo cambio (para que las pantallas abran rápido)
 const memo={v:-1,m:null};
 function mget(k,fn){ if(memo.v!==dataVer){ memo.v=dataVer; memo.m=new Map(); } if(!memo.m.has(k)) memo.m.set(k,fn()); return memo.m.get(k); }
@@ -696,6 +704,67 @@ function spMembers(d){
   return L;
 }
 function spName(d,email){ if(email==='__all') return 'Los dos'; if(email===myEmail()) return 'Tú'; const m=d.meta.members.find(x=>x.email===email); return m&&m.name?m.name:(email||'?').split('@')[0]; }
+/* ---------- FINANZAS DE OTRA PERSONA (con código) ----------
+   El dueño genera un código de una sola vez: la app crea en su Drive un archivo con una copia de sus finanzas
+   y lo comparte con el Gmail del otro. El otro pone el código, elige el archivo y le aparece una pestaña con
+   el nombre del dueño. Si tiene permiso de editar, sus cambios vuelven a las finanzas del dueño y quedan en
+   un historial discreto. El dueño puede cambiar el permiso o dejar de compartir cuando quiera. */
+const PEERS_KEY='mikakeibo.peers', PEER_DATA=id=>'mikakeibo.peer.'+id, SHLOG=id=>'mikakeibo.shlog.'+id;
+const Peers={
+  _l:null, cache:{},
+  list(){ if(!this._l){ try{ this._l=JSON.parse(localStorage.getItem(PEERS_KEY))||[]; }catch(e){ this._l=[]; } } return this._l; },
+  saveList(){ try{ localStorage.setItem(PEERS_KEY,JSON.stringify(this.list())); }catch(e){} },
+  get(id){ return this.list().find(p=>p.id===id); },
+  data(id){ if(!this.cache[id]){ try{ this.cache[id]=migrate(JSON.parse(localStorage.getItem(PEER_DATA(id)))); }catch(e){ this.cache[id]=null; } } return this.cache[id]; },
+  setData(id,d){ this.cache[id]=d; try{ localStorage.setItem(PEER_DATA(id),JSON.stringify(d)); }catch(e){} },
+  add(p,d){ this._l=this.list().filter(x=>x.id!==p.id).concat([p]); this.saveList(); this.setData(p.id,d); },
+  remove(id){ if(ui.peer===id) exitPeer(); this._l=this.list().filter(x=>x.id!==id); this.saveList(); delete this.cache[id]; try{ localStorage.removeItem(PEER_DATA(id)); }catch(e){} },
+  // Lo que hiciste en las finanzas de la otra persona
+  saved(r){
+    const p=this.get(ui.peer); if(!p) return;
+    if(p.perm!=='edit'){ S=migrate(JSON.parse(JSON.stringify(this.data(p.id)))); prevMap=buildMap(S); dataVer++; toast('👀 '+p.name+' te dio permiso solo para ver'); setTimeout(()=>{ if(ui.modal) closeModal(); render(); },50); return; }
+    dataVer++;
+    if(!r.changed) return;
+    this.setData(p.id,S);
+    const who=myName(), L=p.log||(p.log=[]);
+    for(const [k,act,o] of r.keys){ const t=describeChange(k,act,o); if(t) L.push({ts:Date.now(),by:who,txt:t}); }
+    p.dirty=true; this.saveList(); if(typeof Sync!=='undefined') Sync.changed(true);
+  }
+};
+function describeChange(k,act,o){
+  const v=act==='add'?'anotó':act==='edit'?'cambió':'borró';
+  if(k.startsWith('t:')){ if(!o) return v+' un movimiento';
+    const tp=o.type==='in'?'un ingreso':o.type==='tr'?'un movimiento entre cuentas':o.type==='pay'?'un pago de nómina':'un gasto';
+    return v+' '+tp+' de '+fmt(o.amount||0)+(o.note?' ('+o.note+')':o.cat&&catById(o.cat)?' en '+catById(o.cat).name:''); }
+  if(k.startsWith('a:')) return v+' la cuenta '+((o&&o.name)||'');
+  if(k.startsWith('m:')) return v+' el plan del mes';
+  if(k.startsWith('g:')) return v+' una meta';
+  if(k.startsWith('w:')) return v+' un deseo';
+  if(k==='s:') return 'cambió los ajustes';
+  return '';
+}
+function myName(){
+  const me=myEmail(); if(mine().settings.myName) return mine().settings.myName;
+  for(const s of Spaces.list()){ const d=Spaces.data(s.id); const m=d&&spMembers(d).find(x=>x.email===me); if(m&&m.name) return m.name; }
+  return me?me.split('@')[0]:'Yo';
+}
+function enterPeer(id){
+  const d=Peers.data(id); if(!d){ toast('Aún no hay datos; toca Actualizar'); return; }
+  if(!MY) MY=S;
+  S=migrate(JSON.parse(JSON.stringify(d))); ui.peer=id; ui.space=null; ui.period=null; prevMap=buildMap(S); dataVer++;
+}
+function exitPeer(){
+  if(!MY) { ui.peer=null; return; }
+  S=MY; MY=null; ui.peer=null; ui.period=null; prevMap=buildMap(S); dataVer++;
+  if(Sync.pendingReconcile){ Sync.pendingReconcile=false; reconcileMirrors(); }
+}
+// Copia de tus finanzas para compartir: sin PIN ni ajustes del celular ni la lista de con quién compartes
+function shareCopy(D){ const c=JSON.parse(JSON.stringify(D)); c.settings=Object.assign({},c.settings,{pin:null,lastBackup:null,shares:undefined,theme:undefined,autoDrive:undefined}); return c; }
+// Al traer lo que editó el otro, tus ajustes del celular y tu lista de compartidos se conservan
+function keepMine(M,D){ M.settings=Object.assign({},M.settings,{pin:D.settings.pin||null,lastBackup:D.settings.lastBackup||null,shares:D.settings.shares,theme:D.settings.theme,autoDrive:D.settings.autoDrive}); return M; }
+const myShares=()=>mine().settings.shares||[];
+function shareLog(){ const L=[]; for(const sh of myShares()){ try{ (JSON.parse(localStorage.getItem(SHLOG(sh.fileId)))||[]).forEach(x=>L.push(x)); }catch(e){} } return L.sort((a,b)=>b.ts-a.ts); }
+
 /* ---------- PRÉSTAMOS DE LA CASA ----------
    Alguien saca plata del fondo para algo suyo (lo hablaron entre los dos) y luego la repone.
    'lo' = préstamo {who, amount, note, due?}; 'rp' = reposición {who, amount}. Lo prestado no es gasto de la casa:
@@ -749,8 +818,8 @@ function spStats(d,ym){
   return {fondo,inicial,prestado,hasIni:ini.length>0,deLosDos,byMember,totAp,gastoMes:sum(mg),apMes,byCat,mItems:it.filter(x=>x.date.startsWith(ym))};
 }
 function spaceSwitch(){
-  const L=Spaces.list(); if(!L.length) return '';
-  return `<div class="chips scroll" style="margin-bottom:10px"><button class="chip ${!ui.space?'on':''}" data-a="space" data-id="">👤 Personal</button>${L.map(s=>`<button class="chip ${ui.space===s.id?'on':''}" data-a="space" data-id="${esc(s.id)}">${esc(s.emoji||'🏠')} ${esc(s.name)}</button>`).join('')}</div>`;
+  const L=Spaces.list(), P=Peers.list(); if(!L.length && !P.length) return '';
+  return `<div class="chips scroll" style="margin-bottom:10px"><button class="chip ${!ui.space&&!ui.peer?'on':''}" data-a="space" data-id="">👤 ${P.length?'Yo':'Personal'}</button>${L.map(s=>`<button class="chip ${ui.space===s.id?'on':''}" data-a="space" data-id="${esc(s.id)}">${esc(s.emoji||'🏠')} ${esc(s.name)}</button>`).join('')}${P.map(p=>`<button class="chip ${ui.peer===p.id?'on':''}" data-a="peer" data-id="${esc(p.id)}">💞 ${esc(p.name||'Compartido')}</button>`).join('')}</div>`;
 }
 function spRow(x,d){
   if(x.kind==='ini') return `<div class="tx" data-a="spEdit" data-id="${x.id}"><div class="dot" style="background:var(--acc2)">🏁</div><div class="grow"><b class="sm">Saldo inicial del fondo</b><div class="xs mut ell">${esc(x.note||'Lo que ya tenían, de los dos')}</div></div><span class="amt pos">+${fmt(x.amount)}</span></div>`;
@@ -1140,7 +1209,7 @@ function vPayCfg(){
 }
 /* ---------- tema ---------- */
 function applyTheme(){
-  const t=S.settings.theme;
+  const t=devS().theme;
   const dark = t==='dark' || (t==='auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark?'dark':'light';
   document.querySelector('meta[name=theme-color]').content = dark?'#111318':'#f3f4f7';
@@ -1149,7 +1218,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyThem
 
 /* ---------- navegación ---------- */
 const MAIN = ['inicio','movs','resumen','mas'];
-const TITLES = {cuentas:'Cuentas y tarjetas', cuenta:'Cuenta', espacios:'Espacios compartidos', spajustes:'Ajustes del espacio', inicio:'Mi Kakeibo', movs:'Movimientos', resumen:'Resumen', mas:'Más', mes:'Planear el mes', reflexion:'Reflexión del mes', metas:'Metas de ahorro', deseos:'Lista de deseos', ajustes:'Ajustes', historial:'Historial', ayuda:'Cómo usar Mi Kakeibo'};
+const TITLES = {compartir:'Compartir mis finanzas', cuentas:'Cuentas y tarjetas', cuenta:'Cuenta', espacios:'Espacios compartidos', spajustes:'Ajustes del espacio', inicio:'Mi Kakeibo', movs:'Movimientos', resumen:'Resumen', mas:'Más', mes:'Planear el mes', reflexion:'Reflexión del mes', metas:'Metas de ahorro', deseos:'Lista de deseos', ajustes:'Ajustes', historial:'Historial', ayuda:'Cómo usar Mi Kakeibo'};
 let ui = {tab:'inicio', stack:[], month:ymOf(todayStr()), filter:'all', q:'', form:null, modal:null};
 let ignorePop=0;
 function go(t){
@@ -1174,15 +1243,15 @@ function render(){
   applyTheme();
   const sub=!MAIN.includes(ui.tab);
   const showMonth=['inicio','movs','resumen','mes','reflexion'].includes(ui.tab);
-  let h=`<div class="top">${sub?`<button class="ib" data-a="back" aria-label="Atrás">←</button>`:''}<h1>${TITLES[ui.tab]||''}</h1>
+  let h=`<div class="top">${sub?`<button class="ib" data-a="back" aria-label="Atrás">←</button>`:''}<h1>${TITLES[ui.tab]||''}${ui.peer&&Peers.get(ui.peer)?` <span class="pill" style="font-size:.7rem;vertical-align:middle">💞 ${esc(Peers.get(ui.peer).name)}</span>`:''}</h1>
     ${ui.tab==='inicio'?`${Sync.available()?`<button class="ib" id="cloudBtn" data-a="cloud" aria-label="Respaldo en Drive">${cloudIcon()}</button>`:''}<button class="ib" data-a="go" data-t="ayuda" aria-label="Ayuda">?</button>`:''}</div><div class="wrap">`;
   if(showMonth){
     if(isQ() && ui.tab==='inicio' && !ui.space){ if(!ui.period) ui.period=periodOf(todayStr()); ui.month=ui.period.slice(0,7); h+=periodNav(); }
     else h+=monthNav();
   }
-  if(ui.tab==='inicio'||ui.tab==='movs') h+=spaceSwitch();
+  if(ui.tab==='inicio'||ui.tab==='movs'||(Peers.list().length&&['resumen','cuentas'].includes(ui.tab))) h+=spaceSwitch();
   if(ui.space && !Spaces.get(ui.space)) ui.space=null;
-  h+=(ui.space&&ui.tab==='inicio'?vSpace:ui.space&&ui.tab==='movs'?vSpMovs:{cuentas:vCuentas, cuenta:vCuenta, espacios:vEspacios, spajustes:vSpAjustes, inicio:vInicio, movs:vMovs, resumen:vResumen, mas:vMas, mes:vMes, reflexion:vReflexion, metas:vMetas, deseos:vDeseos, ajustes:vAjustes, historial:vHistorial, ayuda:vAyuda}[ui.tab]||vInicio)();
+  h+=(ui.space&&ui.tab==='inicio'?vSpace:ui.space&&ui.tab==='movs'?vSpMovs:{cuentas:vCuentas, cuenta:vCuenta, espacios:vEspacios, spajustes:vSpAjustes, inicio:vInicio, movs:vMovs, resumen:vResumen, mas:vMas, mes:vMes, reflexion:vReflexion, metas:vMetas, deseos:vDeseos, ajustes:vAjustes, historial:vHistorial, ayuda:vAyuda, compartir:vCompartir}[ui.tab]||vInicio)();
   h+=`</div>`+nav();
   $('#app').innerHTML=h;
   if(ui.tab==='movs' && !ui.space) fillTx();
@@ -1201,7 +1270,7 @@ function monthNav(){
 /* ---------- INICIO ---------- */
 function vInicio(){
   const ym=ui.month, st=stats(ym), m=st.m, t=todayStr(), isCur=ym===ymOf(t);
-  let h=loanReminders();
+  let h=MY?'':loanReminders();
   if(isQ()) h+=qTop(); else {
   if(!m.setup){
     const prev=addMonth(ym,-1), pm=S.months[prev];
@@ -1393,9 +1462,17 @@ function vResumen(){
 function vMas(){
   const it=(t,i,b,s)=>`<button data-a="go" data-t="${t}"><i>${i}</i><div class="grow"><b>${b}</b><span class="xs mut">${s}</span></div><span class="mut">›</span></button>`;
   const w=S.wishes.filter(x=>x.status==='wait').length;
+  if(MY){ const p=Peers.get(ui.peer)||{};
+    return `<div class="card"><b>💞 Estás en las finanzas de ${esc(p.name||'')}</b><div class="xs mut" style="margin-top:4px">${p.perm==='edit'?'Puedes ver y editar. Lo que cambies le llega a '+esc(p.name||'')+' y queda en su historial.':'Solo puedes ver.'}${p.lastSync?' · Actualizado '+ago(p.lastSync):''}</div>
+      <div class="grid2" style="margin-top:10px"><button class="btn sm" data-a="space" data-id="">👤 Volver a lo mío</button><button class="btn ghost sm" data-a="driveSync">🔄 Actualizar</button></div></div>
+      <div class="card menu">${it('cuentas','💳','Sus cuentas y tarjetas','Saldos y movimientos')}${it('mes','🗓️','Su plan del mes','Ingresos, fijos y presupuestos')}${it('metas','🎯','Sus metas','Huchas de ahorro')}${it('historial','📚','Su historial','Todos sus meses')}</div>
+      <button class="btn full ghost" data-a="peerQuit" style="color:var(--bad);border-color:var(--bad)">Quitar ${esc(p.name||'')} de mi app</button>
+      <p class="xs mut" style="text-align:center;margin-top:8px">Si lo quitas, necesitarás un código nuevo para volver a verlo.</p>`; }
+  const shs=myShares(), lg=shareLog().length;
   return `<div class="card menu">
     ${it('cuentas','💳','Cuentas y tarjetas','Saldos, tarjetas de crédito y mover plata')}
     ${it('espacios','👥','Espacios compartidos','Plata de la casa en pareja o en grupo')}
+    ${it('compartir','💞','Compartir mis finanzas','Códigos, permisos e historial'+(shs.length?' · '+shs.length+' persona'+(shs.length>1?'s':''):''))}
     ${it('mes','🗓️','Planear el mes','Ingresos, gastos fijos, ahorro y presupuestos')}
     ${it('reflexion','📝','Reflexión del mes','Las 4 preguntas del Kakeibo y cierre del mes')}
     ${it('metas','🎯','Metas de ahorro','Huchas para lo que quieres lograr')}
@@ -1415,6 +1492,17 @@ let deferredInstall=null;
 addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredInstall=e; if(ui.tab==='mas') render(); });
 function installBtn(){ return deferredInstall?`<button class="btn full" data-a="install" style="margin-bottom:12px">📲 Instalar como app</button>`:''; }
 
+function vCompartir(){
+  const shs=myShares(), P=Peers.list(), L=shareLog();
+  let h=`<div class="card"><h3>💞 Que alguien vea mis finanzas</h3><p class="xs mut">Genera un código de una sola vez y dáselo a la persona (por ejemplo tu pareja). Con él le aparece una pestaña con tu nombre para ver ${'(y, si quieres, editar)'} tus finanzas. Puedes cambiar el permiso o quitarle el acceso cuando quieras.</p>`;
+  if(shs.length) h+=shs.map(sh=>`<div class="li" style="flex-wrap:wrap"><div class="grow"><b class="sm">${esc(sh.toName||sh.to)}</b><div class="xs mut">${sh.used?'Conectado':'Código pendiente'+(sh.exp&&sh.exp<Date.now()?' (vencido)':'')}${sh.err?' · ⚠️ '+esc(sh.err):''}</div></div>
+      <div class="chips" style="width:100%;margin-top:6px"><button class="chip ${sh.perm==='edit'?'on':''}" data-a="shPerm" data-id="${esc(sh.fileId)}" data-v="edit">✏️ Ver y editar</button><button class="chip ${sh.perm!=='edit'?'on':''}" data-a="shPerm" data-id="${esc(sh.fileId)}" data-v="view">👀 Solo ver</button>${sh.used?'':`<button class="chip" data-a="shCode" data-id="${esc(sh.fileId)}">🔑 Nuevo código</button>`}<button class="chip" data-a="shStop" data-id="${esc(sh.fileId)}" style="color:var(--bad)">Dejar de compartir</button></div></div>`).join('');
+  h+=`<button class="btn full" data-a="shNew" style="margin-top:10px">🔑 Generar código</button></div>`;
+  h+=`<div class="card"><h3>👀 Ver las finanzas de alguien</h3><p class="xs mut">Si alguien te dio su código, ponlo aquí.</p>${P.map(p=>`<div class="li"><div class="grow"><b class="sm">💞 ${esc(p.name)}</b><div class="xs mut">${p.perm==='edit'?'Ver y editar':'Solo ver'}${p.lastSync?' · '+ago(p.lastSync):''}${p.err?' · ⚠️ '+esc(p.err):''}</div></div><button class="btn sm ghost" data-a="peer" data-id="${esc(p.id)}">Abrir</button></div>`).join('')}
+    <button class="btn full ghost" data-a="peerJoin" style="margin-top:8px">Tengo un código</button></div>`;
+  h+=`<div class="card"><h3>📜 Cambios que otros hicieron en tus finanzas</h3>${L.length?L.slice(0,40).map(x=>`<div class="li"><div class="grow"><div class="sm">${esc(x.by)} ${esc(x.txt)}</div><div class="xs mut">${new Date(x.ts).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</div></div></div>`).join(''):'<p class="xs mut">Aquí verás, sin avisos que molesten, lo que alguien anote, cambie o borre en tus finanzas.</p>'}</div>`;
+  return h;
+}
 /* ---------- PLANEAR MES ---------- */
 function vMes(){
   const ym=ui.month, m=M(ym), st=stats(ym);
@@ -1568,6 +1656,7 @@ function vAyuda(){
   <div class="card"><h3>👛 Bolsillos</h3><p class="sm">Si en una cuenta separas plata para cosas distintas (la casa, la moto, el ahorro), entra a la cuenta y toca <b>Crear</b> en Bolsillos. Lo que no está en ningún bolsillo queda en la <b>cuenta principal</b>, como en Nu o Nequi: si pasas 17.000 a un bolsillo, la principal baja 17.000 y el bolsillo queda con 17.000; el total no cambia. Al anotar un gasto o un ingreso eliges de qué bolsillo sale o a cuál llega. Pasar plata entre bolsillos no es gasto ni paga 4×1000, y el saldo de la cuenta no cambia. Un bolsillo ligado a Casa se elige solo al anotar gastos de la casa, y "Usar lo de mis cuentas" en la quincena no cuenta lo guardado en bolsillos. Si borras un bolsillo, su plata vuelve a la cuenta principal.</p></div>
   <div class="card"><h3>🤝 Sacar prestado de la casa</h3><p class="sm">Si entre los dos acuerdan sacar plata del fondo para algo personal, en Casa toca <b>🤝 Sacar prestado</b>: pon cuánto, para qué y, si quieres, para cuándo lo repones. El fondo baja mientras se debe, los dos ven "Le deben a la casa" y en tu Inicio aparece un recordatorio hasta que lo repongas. Con <b>Reponer</b> lo devuelves todo o por partes. Sacarlo y reponerlo no cuenta como gasto ni como ingreso tuyo; lo que compres con esa plata sí lo anotas como gasto normal.</p></div>
   <div class="card"><h3>💸 Préstamos entre ustedes</h3><p class="sm">En Casa, <b>💸 Préstamo entre los dos</b> anota cuando uno le presta al otro: quién presta, a quién, para qué y para cuándo. Los dos ven quién le debe a quién, a cada uno le sale el recordatorio en Inicio y con <b>Pagar</b> / <b>Me pagó</b> se abona. No toca el fondo de la casa. Para llevar préstamos con otra persona (un amigo, un familiar), crea otro espacio compartido con esa persona, por ejemplo "Préstamos con Juan".</p></div>
+  <div class="card"><h3>💞 Ver las finanzas de tu pareja</h3><p class="sm">En <b>Más › Compartir mis finanzas › Generar código</b> eliges a quién y si puede <b>ver y editar</b> o <b>solo ver</b>. Le das el código (sirve una vez y vence en 24 h); la otra persona lo pone en <b>Tengo un código</b> y le aparece arriba una pestaña con tu nombre, junto a "Yo" y "Casa". Lo que cambie en tus finanzas queda en tu historial, sin avisos molestos. Puedes cambiar el permiso o dejar de compartir cuando quieras.</p></div>
   <div class="card"><h3>👥 Espacio compartido</h3><p class="sm">Uno crea el espacio en <b>Más › Espacios compartidos</b> y escribe el Gmail del otro. El otro toca <b>Unirme a uno</b> y elige el archivo. Arriba en Inicio cambian entre 👤 Personal y 🏠 Casa. Anoten los <b>aportes</b> al fondo y los <b>gastos</b>, diciendo si salieron del fondo o del bolsillo de alguien. Los cambios le llegan al otro en máximo un minuto con la app abierta.</p></div>
   <div class="card"><h3>Lo que tiene de más</h3><p class="sm">⚡ Registro emocional de cada gasto · 📅 Avisos de pagos fijos · ⏳ Lista de deseos con espera · 🎯 Metas con plan mensual · 📊 Resumen semanal, diario y comparación con el mes anterior · 💳 Cuentas y tarjetas con saldo y cupo · 👥 Espacios compartidos (ej: la casa) · ⭐ Atajos para repetir gastos frecuentes · 🔒 PIN · 💾 Respaldos y exportación a Excel.</p></div>
   <div class="card"><h3>Privacidad</h3><p class="sm">Tus datos se guardan en tu celular. Si conectas Google Drive, la copia va a una carpeta oculta de <b>tu propio</b> Drive, sin pasar por ningún servidor. No hay anuncios ni cuentas nuevas. Cada persona usa la app en su celular con su propio Google, y los datos de una no se mezclan con los de la otra.</p></div>`;
@@ -1674,6 +1763,21 @@ function renderModal(){
   else if(k==='spx') body=mSpx();
   else if(k==='spnew') body=mSpNew();
   else if(k==='spjoin') body=mSpJoin();
+  else if(k==='shnew'){ const mem=[]; for(const sp of Spaces.list()){ const dd=Spaces.data(sp.id); if(dd) spMembers(dd).forEach(m=>{ if(m.email!==myEmail()&&!mem.find(x=>x.email===m.email)) mem.push({email:m.email,name:spName(dd,m.email)}); }); }
+    body=`<div class="between" style="margin-bottom:8px"><h2>🔑 Generar código</h2><button class="ib" data-a="closeModal">✕</button></div>
+    <p class="xs mut">Le mostrarás tus finanzas personales a esta persona. Lo de Casa no cambia.</p>
+    <label class="l">¿A quién?</label>${mem.length?`<div class="chips">${mem.map(m=>`<button class="chip ${d.to===m.email?'on':''}" data-a="shTo" data-v="${esc(m.email)}" data-n="${esc(m.name)}">${esc(m.name)}</button>`).join('')}<button class="chip ${d.other?'on':''}" data-a="shTo" data-v="">Otra persona</button></div>`:''}
+    ${!mem.length||d.other?`<input class="f" id="shMail" type="email" placeholder="Su Gmail" value="${esc(d.other?d.to||'':'')}" style="margin-top:8px"><input class="f" id="shName" placeholder="Su nombre" value="${esc(d.other?d.toName||'':'')}" style="margin-top:8px">`:''}
+    <label class="l">Permiso</label><div class="chips"><button class="chip ${d.perm==='edit'?'on':''}" data-a="shP" data-v="edit">✏️ Ver y editar</button><button class="chip ${d.perm!=='edit'?'on':''}" data-a="shP" data-v="view">👀 Solo ver</button></div>
+    <p class="xs mut">Lo puedes cambiar después en Más › Compartir mis finanzas.</p>
+    <button class="btn full" data-a="shCreate" style="margin-top:14px">Generar código</button>`; }
+  else if(k==='shcode') body=`<div style="text-align:center"><h2>Tu código</h2><p class="xs mut">Dáselo a ${esc(d.name)}. En su app: Más › Compartir mis finanzas › <b>Tengo un código</b>.</p>
+    <div style="font-size:2.4rem;font-weight:800;letter-spacing:.35em;margin:14px 0">${esc(d.code)}</div><p class="xs mut">Sirve una sola vez y vence en 24 horas.</p>
+    <button class="btn full" data-a="closeModal" style="margin-top:10px">Listo</button></div>`;
+  else if(k==='peerjoin') body=`<div class="between" style="margin-bottom:8px"><h2>Tengo un código</h2><button class="ib" data-a="closeModal">✕</button></div>
+    <p class="sm"><b>1.</b> Escribe el código que te dieron.</p><input class="f" id="pjCode" inputmode="numeric" maxlength="6" placeholder="000000" value="${esc(d.code||'')}" style="font-size:1.6rem;letter-spacing:.3em;text-align:center">
+    <p class="sm" style="margin-top:12px"><b>2.</b> Toca el botón y elige el archivo <b>"Mi Kakeibo · Finanzas de …"</b>. Solo se hace esta vez.</p>
+    <button class="btn full" data-a="peerPick" style="margin-top:8px">Continuar</button>`;
   else if(k==='prompt') body=`<h2 style="margin-bottom:6px">${d.title}</h2>${d.text?`<p class="sm mut">${d.text}</p>`:''}
     <input class="f ${d.money?'money':''}" id="pIn" ${d.money?'data-money inputmode="numeric" placeholder="$ 0"':''} ${(d.select&&!d.money)||d.noInput?'hidden':''} value="${esc(d.value||'')}">
     ${d.select?`<select class="f" id="pSel">${d.select.map(o=>`<option value="${o.v}">${esc(o.l)}</option>`).join('')}</select>`:''}
@@ -1708,18 +1812,18 @@ function lockKey(v){
   if(v==='⌫') lockVal=lockVal.slice(0,-1); else if(lockVal.length<4) lockVal+=v;
   const el=$('#lock'); el.querySelector('#pins').outerHTML=`<div class="pins" id="pins">${[0,1,2,3].map(i=>`<b class="${i<lockVal.length?'on':''}"></b>`).join('')}</div>`;
   if(lockVal.length===4){
-    if(hash(lockVal)===S.settings.pin){ locked=false; el.remove(); }
+    if(hash(lockVal)===devS().pin){ locked=false; el.remove(); }
     else { const p=el.querySelector('#pins'); p.classList.add('shake'); lockVal=''; setTimeout(()=>{ if($('#lock')) $('#lock').querySelector('#pins').outerHTML=`<div class="pins" id="pins">${'<b></b>'.repeat(4)}</div>`; },380); }
   }
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden) hiddenAt=Date.now();
-  else if(S.settings.pin && !locked && Date.now()-hiddenAt>60000 && hiddenAt) showLock();
+  else if(devS().pin && !locked && Date.now()-hiddenAt>60000 && hiddenAt) showLock();
 });
 
 /* ---------- acciones ---------- */
 const A = {
-  go:d=>go(d.t), back:()=>back(),
+  go:d=>{ if(MY && ['ajustes','espacios','compartir','spajustes','ayuda'].includes(d.t)) exitPeer(); go(d.t); }, back:()=>back(),
   month:d=>{ ui.month=addMonth(ui.month,+d.k); render(); },
   monthNow:()=>{ ui.month=ymOf(todayStr()); render(); },
   openMonth:d=>{ ui.month=d.m; ui.stack=[]; ui.tab='resumen'; render(); scrollTo(0,0); },
@@ -1820,7 +1924,46 @@ const A = {
   withdraw:d=>{ const c=ensureCash(); let from=d.from||''; if(!from){ const da=accById(defaultAcc()); from=(da&&da.type!=='efe'&&da.type!=='cre')?da.id:((activeAccs().find(a=>a.type!=='efe'&&a.type!=='cre'))||{}).id||''; }
     openAdd({type:'tr', acc:from, to:c.id, note:'Retiro de efectivo', fee:0}); },
   // espacios
-  space:d=>{ ui.space=d.id||null; if(ui.tab!=='inicio'&&ui.tab!=='movs'){ ui.stack=[]; ui.tab='inicio'; } render(); scrollTo(0,0); },
+  shNew:()=>{ if(!Sync.on()){ go('ajustes'); toast('Primero conecta tu Google Drive'); return; } openModal('shnew',{perm:'edit',to:'',toName:'',other:false}); },
+  shTo:d=>{ const md=ui.modal.data; if(d.v){ md.to=d.v; md.toName=d.n; md.other=false; } else { md.to=''; md.toName=''; md.other=true; } renderModal(); },
+  shP:d=>{ const md=ui.modal.data; const m=$('#shMail'), n=$('#shName'); if(m) md.to=m.value.trim(); if(n) md.toName=n.value.trim(); md.perm=d.v; renderModal(); },
+  shCreate:async()=>{ const md=ui.modal.data; const m=$('#shMail'), n=$('#shName'); if(m) md.to=m.value.trim().toLowerCase(); if(n) md.toName=n.value.trim();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(md.to||'')){ toast('Escribe un Gmail válido'); return; }
+    if(md.to===myEmail()){ toast('Ese es tu propio correo'); return; }
+    if(!Sync.tokenOk()){ toast('Conectando con Google… vuelve a tocar al regresar'); setTimeout(()=>Sync.login(!!Sync.st.email),900); return; }
+    try{ showOverlay('Preparando tu código');
+      const code=String(Math.floor(100000+Math.random()*900000)), sh={fileId:'',to:md.to,toName:md.toName||md.to.split('@')[0],perm:md.perm,created:Date.now(),codeH:hash(code),exp:Date.now()+24*3600e3,used:false};
+      const id=await Sync.create('Mi Kakeibo · Finanzas de '+myName()+'.json', await Sync.pack(Sync.shareBody(sh,null,mine())), null); sh.fileId=id;
+      await Sync.share(id,md.to,'',true);
+      mine().settings.shares=myShares().filter(x=>x.to!==md.to).concat([sh]); save(); hideOverlay(); closeModal(); render();
+      setTimeout(()=>openModal('shcode',{code,name:sh.toName}),250);
+    }catch(e){ hideOverlay(); toast('⚠️ No se pudo: '+(e.message||e)); } },
+  shCode:async d=>{ const sh=myShares().find(x=>x.fileId===d.id); if(!sh) return; const code=String(Math.floor(100000+Math.random()*900000));
+    sh.codeH=hash(code); sh.exp=Date.now()+24*3600e3; sh.used=false; save();
+    try{ await Sync.update(sh.fileId, await Sync.pack(Sync.shareBody(sh,null,mine()))); }catch(e){ toast('Se actualizará cuando haya conexión'); }
+    openModal('shcode',{code,name:sh.toName}); },
+  shPerm:d=>{ const sh=myShares().find(x=>x.fileId===d.id); if(!sh||sh.perm===d.v) return; sh.perm=d.v; mine().settings.shares=myShares().slice(); save(); render(); toast(d.v==='edit'?'✏️ Ahora puede ver y editar':'👀 Ahora solo puede ver'); Sync.changed(); },
+  shStop:async d=>{ const sh=myShares().find(x=>x.fileId===d.id); if(!sh) return; if(!confirm('¿Dejar de compartir tus finanzas con '+(sh.toName||sh.to)+'? Ya no las podrá ver.')) return;
+    mine().settings.shares=myShares().filter(x=>x.fileId!==d.id); save(); render();
+    try{ await Sync.update(d.id, JSON.stringify({app:'mi-kakeibo-compartido',v:1,revoked:true})); }catch(e){}
+    try{ await Sync.remove(d.id); }catch(e){} try{ localStorage.removeItem(SHLOG(d.id)); }catch(e){} toast('🔒 Ya no comparte tus finanzas'); },
+  peerJoin:()=>{ if(!Sync.on()){ go('ajustes'); toast('Primero conecta tu Google Drive'); return; } openModal('peerjoin',{}); },
+  peerPick:()=>{ const code=($('#pjCode').value||'').replace(/\D/g,''); if(code.length!==6){ toast('El código tiene 6 números'); return; } ui.modal.data.code=code;
+    Sync.pick(async id=>{ try{ showOverlay('Conectando');
+        const w=await Sync.readJ(id);
+        if(!w||w.app!=='mi-kakeibo-compartido'||w.revoked){ hideOverlay(); toast('Ese archivo no es de finanzas compartidas'); return; }
+        if((w.to||'').toLowerCase()!==(myEmail()||'').toLowerCase()){ hideOverlay(); toast('Ese código no es para tu cuenta ('+myEmail()+')'); return; }
+        if(w.used||!w.codeH||w.codeH!==hash(code)){ hideOverlay(); toast('El código no coincide o ya se usó. Pide uno nuevo.'); return; }
+        if(w.exp && Date.now()>w.exp){ hideOverlay(); toast('El código venció. Pide uno nuevo.'); return; }
+        w.used=true; w.codeH=null; await Sync.update(id, await Sync.pack(JSON.stringify(w)));
+        Peers.add({id,fileId:id,name:w.ownerName||'Compartido',email:w.owner,perm:w.perm||'view',lastSync:Date.now()}, migrate(w.data));
+        hideOverlay(); closeModal(); enterPeer(id); ui.stack=[]; ui.tab='inicio'; render(); toast('💞 Listo: ya ves las finanzas de '+(w.ownerName||'la otra persona'));
+      }catch(e){ hideOverlay(); toast('⚠️ No se pudo abrir: '+(e.message||e)); } }, 'Elige "Mi Kakeibo · Finanzas de …"', 'Finanzas de'); },
+  peerQuit:async()=>{ const p=Peers.get(ui.peer); if(!p) return; if(!confirm('¿Quitar las finanzas de '+p.name+' de tu app?')) return;
+    try{ const w=await Sync.readJ(p.fileId); w.left=true; await Sync.update(p.fileId, await Sync.pack(JSON.stringify(w))); }catch(e){}
+    Peers.remove(p.id); ui.stack=[]; ui.tab='inicio'; render(); toast('Listo'); },
+  peer:d=>{ if(ui.peer===d.id) return; if(MY) exitPeer(); enterPeer(d.id); if(!['inicio','movs','resumen','cuentas','cuenta','mes','metas','deseos','historial','reflexion','mas'].includes(ui.tab)){ ui.stack=[]; ui.tab='inicio'; } render(); scrollTo(0,0); },
+  space:d=>{ if(MY) exitPeer(); ui.space=d.id||null; if(ui.tab!=='inicio'&&ui.tab!=='movs'){ ui.stack=[]; ui.tab='inicio'; } render(); scrollTo(0,0); },
   spAdd:d=>{ if(d.k==='pl'||d.k==='pr'){ const dd=Spaces.data(ui.space), me=myEmail(), mem=spMembers(dd), other=(mem.find(m=>m.email!==me)||{}).email||'';
       const f={kind:d.k, from:d.k==='pl'?me:(d.e||me), to:d.k==='pl'?other:(d.l||other), pk:'', due:''}; if(f.to===f.from) f.to=(mem.find(m=>m.email!==f.from)||{}).email||'';
       f.amount=d.k==='pr'?pairDebt(dd,f.from,f.to).debe||0:0; f.acc=plDefAcc(f); return openSpAdd(f); }
@@ -2245,7 +2388,7 @@ addEventListener('pageshow',e=>{
   if(!e.persisted) return;
   hideOverlay();
   if(Sync.st.state){ Sync.st.state=null; Sync.save(); }
-  if(!$('#app').innerHTML){ history.replaceState({k:'root'},''); render(); if(S.settings.pin && !locked) showLock(); }
+  if(!$('#app').innerHTML){ history.replaceState({k:'root'},''); render(); if(devS().pin && !locked) showLock(); }
   else { ui.modal=null; renderModal(); render(); }
 });
 
@@ -2257,10 +2400,10 @@ const Sync = {
   on(){ return !!this.st.connected; },
   tokenOk(){ return !!this.st.token && Date.now() < (this.st.exp||0)-60000; },
   // ¿Hace falta ir a Drive? Hay cambios por subir, o hay espacios compartidos y puede haber cambios de la otra persona
-  needSync(){ const last=this.st.lastSync||0, spaces=Spaces.list();
-    return !!(this.st.dirty || spaces.some(s=>s.dirty) || !last || Date.now()-last>AUTO_EVERY || (spaces.length && Date.now()-last>SPACE_FRESH)); },
+  needSync(){ const last=this.st.lastSync||0, shared=Spaces.list().length+Peers.list().length+myShares().length;
+    return !!(this.st.dirty || Spaces.list().some(s=>s.dirty) || Peers.list().some(p=>p.dirty) || !last || Date.now()-last>AUTO_EVERY || (shared && Date.now()-last>SPACE_FRESH)); },
   // El permiso de Google dura 1 hora. Al vencerse, se renueva con un salto rápido a Google (sin pedir nada) en un momento tranquilo
-  canSilent(){ return this.on() && navigator.onLine && !this.st.needsLogin && !!this.st.email && S.settings.autoDrive!==false
+  canSilent(){ return this.on() && navigator.onLine && !this.st.needsLogin && !!this.st.email && devS().autoDrive!==false
     && Date.now()-(this.st.lastSilent||0) >= 10*60000; },
   quiet(){ const ae=document.activeElement; return !ui.modal && !locked && !(ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) && document.visibilityState==='visible'; },
   refresh(){ // se llama al volver a la app o tras un cambio en un espacio compartido
@@ -2277,11 +2420,11 @@ const Sync = {
     if(this.err) return 'error';
     return dirty?'pending':'ok';
   },
-  changed(){
+  changed(peer){
     if(!this.on()) return;
     this.gen=(this.gen||0)+1;
-    this.st.dirty=true; this.save(); updateCloud();
-    clearTimeout(this.timer); this.timer=setTimeout(()=>{ if(this.tokenOk()) this.auto(); else if(Spaces.list().some(s=>s.dirty)) this.refresh(); },4000);
+    if(!peer) this.st.dirty=true; this.save(); updateCloud();
+    clearTimeout(this.timer); this.timer=setTimeout(()=>{ if(this.tokenOk()) this.auto(); else if(Spaces.list().some(s=>s.dirty)||Peers.list().some(p=>p.dirty)) this.refresh(); },4000);
   },
   auto(){ if(this.on() && navigator.onLine && this.tokenOk()) this.run(); },
 
@@ -2331,13 +2474,14 @@ const Sync = {
     const r=await this.api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=100&fields=files(id,name,modifiedTime,size)&q='+encodeURIComponent(q));
     return (await r.json()).files||[];
   },
-  async read(id){
+  async read(id){ const j=await this.readJ(id); return j.data||j; },
+  async readJ(id){
     const r=await this.api('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media');
     const buf=new Uint8Array(await r.arrayBuffer());
     let txt;
     if(buf[0]===0x1f && buf[1]===0x8b) txt=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     else txt=new TextDecoder().decode(buf);
-    const j=JSON.parse(txt); return j.data||j;
+    return JSON.parse(txt);
   },
   // Comprime el respaldo (unas 10-15 veces más liviano). Si el celular no puede, lo sube normal.
   async pack(str){
@@ -2356,8 +2500,8 @@ const Sync = {
     const r=await this.api('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media&fields=id,modifiedTime',{method:'PATCH',headers:{'Content-Type':type},body});
     try{ const j=await r.json(); return j.modifiedTime||null; }catch(e){ return null; }
   },
-  async share(id,email,name){
-    await this.api('https://www.googleapis.com/drive/v3/files/'+id+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('Te invito a nuestro espacio "'+name+'" en Mi Kakeibo. Abre la app, ve a Más › Espacios compartidos › Unirme a uno.'),
+  async share(id,email,name,quiet){
+    await this.api('https://www.googleapis.com/drive/v3/files/'+id+'/permissions?'+(quiet?'sendNotificationEmail=false':'sendNotificationEmail=true&emailMessage='+encodeURIComponent('Te invito a nuestro espacio "'+name+'" en Mi Kakeibo. Abre la app, ve a Más › Espacios compartidos › Unirme a uno.')),
       {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'writer',type:'user',emailAddress:email})});
   },
   async syncSpace(sp){
@@ -2372,15 +2516,51 @@ const Sync = {
       sp.err=(e.status===404||e.status===403)?'Ya no tienes acceso a este espacio. Pide que te vuelvan a invitar.':(e.message||'Error'); Spaces.saveList(); return false;
     }
   },
-  pick(cb){
+  shareBody(sh,w,D){ return JSON.stringify({app:'mi-kakeibo-compartido',v:1,saved:new Date().toISOString(),owner:this.st.email,ownerName:myName(),to:sh.to,perm:sh.perm,codeH:sh.used?null:(sh.codeH||null),exp:sh.exp||0,used:!!sh.used,log:((w&&w.log)||[]).slice(-300),data:shareCopy(D)}); },
+  // Dueño: trae lo que editó el otro (si puede editar) y sube tu versión actual
+  async syncShare(sh){
+    try{
+      let w=null; try{ w=await this.readJ(sh.fileId); }catch(e){ if(e.status!==404) throw e; }
+      if(!w){ sh.err='El archivo ya no existe'; return false; }
+      if(w.left){ try{ await this.remove(sh.fileId); }catch(e){} sh.gone=true; return false; }
+      if(w.used && !sh.used){ sh.used=true; sh.codeH=null; }
+      let ch=false;
+      if(sh.perm==='edit' && w.data){ const D=mine(), M=keepMine(mergeData(D,w.data),D);
+        if(JSON.stringify(M)!==JSON.stringify(D)){ if(MY) MY=M; else { S=M; prevMap=buildMap(S); } persist(); ch=true; } }
+      try{ localStorage.setItem(SHLOG(sh.fileId),JSON.stringify((w.log||[]).slice(-300))); }catch(e){}
+      await this.update(sh.fileId, await this.pack(this.shareBody(sh,w,mine())));
+      sh.err=''; sh.lastSync=Date.now(); return ch;
+    }catch(e){ if(e.status===401) throw e; sh.err=e.message||'Error'; return false; }
+  },
+  // Quien mira: trae lo del dueño y, si puede editar, sube sus cambios
+  async syncPeer(p){
+    try{
+      let w=null; try{ w=await this.readJ(p.fileId); }catch(e){ if(e.status!==404&&e.status!==403) throw e; }
+      if(!w||w.app!=='mi-kakeibo-compartido'||w.revoked||!w.data){ p.err=(p.name||'La otra persona')+' dejó de compartir sus finanzas contigo.'; p.gone=true; Peers.saveList(); return false; }
+      p.perm=w.perm||'view'; p.name=w.ownerName||p.name; p.email=w.owner||p.email;
+      const L=Peers.data(p.id), before=JSON.stringify(L);
+      let M=(p.perm==='edit'&&L)?mergeData(L,w.data):migrate(JSON.parse(JSON.stringify(w.data)));
+      Peers.setData(p.id,M);
+      const pend=p.log||[];
+      if(p.perm==='edit' && (pend.length || p.dirty)){
+        w.log=(w.log||[]).concat(pend).slice(-300); w.data=M; w.saved=new Date().toISOString();
+        await this.update(p.fileId, await this.pack(JSON.stringify(w)));
+      }
+      p.log=[]; p.dirty=false; p.err=''; p.lastSync=Date.now(); Peers.saveList();
+      const ch=JSON.stringify(M)!==before;
+      if(ch && ui.peer===p.id && MY){ S=migrate(JSON.parse(JSON.stringify(M))); prevMap=buildMap(S); dataVer++; }
+      return ch;
+    }catch(e){ if(e.status===401) throw e; p.err=e.message||'Error'; Peers.saveList(); return false; }
+  },
+  pick(cb,title,query){
     const cfg=window.KAKEIBO_CONFIG||{};
     if(!cfg.googleApiKey||!cfg.googleAppId){ toast('Falta poner googleApiKey y googleAppId en config.js'); return; }
     if(!navigator.onLine){ toast('Necesitas internet'); return; }
     if(!this.tokenOk()){ toast('Conectando con Google… vuelve a tocar el botón al regresar'); setTimeout(()=>this.login(!!this.st.email),900); return; }
     const open=()=>{
-      const view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes('application/json').setQuery('Mi Kakeibo');
+      const view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes('application/json').setQuery(query||'Mi Kakeibo');
       new google.picker.PickerBuilder().addView(view).setOAuthToken(this.st.token).setDeveloperKey(cfg.googleApiKey).setAppId(String(cfg.googleAppId))
-        .setLocale('es').setTitle('Elige el espacio que te compartieron')
+        .setLocale('es').setTitle(title||'Elige el espacio que te compartieron')
         .setCallback(data=>{ if(data.action===google.picker.Action.PICKED && data.docs && data.docs[0]) cb(data.docs[0].id); })
         .build().setVisible(true);
     };
@@ -2405,29 +2585,37 @@ const Sync = {
       const same=files.length===1 && this.st.remoteMod && files[0].modifiedTime===this.st.remoteMod;
       let fromRemote=false;
       if(!same && files.length){
-        const before=JSON.stringify(S); let merged=S;
+        const before=JSON.stringify(mine()); let merged=mine();
         for(const f of files) merged=mergeData(merged, await this.read(f.id));
         fromRemote=JSON.stringify(merged)!==before;
-        S=merged; prevMap=buildMap(S); persist();
+        if(MY) MY=merged; else { S=merged; prevMap=buildMap(S); } persist();
       }
-      const body=await this.pack(this.body(S));
+      const body=await this.pack(this.body(mine()));
       if(files.length){ this.st.remoteMod=await this.update(files[0].id, body); for(const f of files.slice(1)) await this.remove(f.id); }
       else { await this.create(MAIN_FILE, body); this.st.remoteMod=this._mod; }
       await this.weekly(body);
       let spCh=false;
       for(const sp of Spaces.list()) spCh=(await this.syncSpace(sp))||spCh;
-      if(spCh) spCh=reconcileMirrors()||spCh;
+      if(spCh){ if(MY) this.pendingReconcile=true; else spCh=reconcileMirrors()||spCh; }
+      // finanzas compartidas: las tuyas que compartes y las de otros que miras
+      let shCh=false, mineCh=false, shList=myShares();
+      for(const sh of shList) mineCh=(await this.syncShare(sh))||mineCh;
+      if(mineCh){ shCh=true; this.gen=(this.gen||0)+1; } // lo que editó el otro también va a tu respaldo
+      if(shList.some(x=>x.gone)){ mine().settings.shares=shList.filter(x=>!x.gone); if(!MY) save(); else { mine().settings.u=Date.now(); persist(new Set()); } }
+      for(const p of Peers.list()) shCh=(await this.syncPeer(p))||shCh;
+      for(const p of Peers.list().filter(x=>x.gone)){ toast('🔒 '+p.err); Peers.remove(p.id); shCh=true; }
+      spCh=spCh||shCh;
       const raced=(this.gen||0)!==g0; // hubo cambios mientras subía: se vuelve a subir
       this.st.dirty=raced; this.st.lastSync=Date.now(); this.err='';
       if(raced){ Spaces.list().forEach(x=>x.dirty=true); Spaces.saveList(); setTimeout(()=>this.auto(),1500); }
-      S.settings.lastBackup=todayStr(); persist(new Set());
+      mine().settings.lastBackup=todayStr(); persist(new Set());
       if(fromRemote||spCh) softRender();
       if(manual) toast('☁️ Respaldado en tu Google Drive');
     }catch(e){
       console.error(e);
       if(e.status===401||e.status===403){ this.st.token=null; this.err=''; if(manual) this.login(!!this.st.email); }
       else { this.err=e.message||'Error'; if(manual) toast('⚠️ No se pudo respaldar: '+this.err); }
-    }finally{ this.busy=false; this.save(); updateCloud(); if(ui.space && !ui.modal) softRender(); }
+    }finally{ this.busy=false; this.save(); updateCloud(); if((ui.space||ui.peer) && !ui.modal) softRender(); }
   },
   async weekly(body){ // una copia por semana, se guardan las 4 últimas
     const wk=mondayOf(todayStr()); if(this.st.lastWeek===wk) return;
@@ -2468,7 +2656,7 @@ const Sync = {
     // sin token vigente: redirección rápida y silenciosa a Google si hace falta respaldar
     const need=this.needSync();
     const tooSoon=Date.now()-(this.st.lastSilent||0) < 10*60000;
-    if(need && navigator.onLine && !this.st.needsLogin && !tooSoon && this.st.email && S.settings.autoDrive!==false && r===null){ this.login(true); return true; }
+    if(need && navigator.onLine && !this.st.needsLogin && !tooSoon && this.st.email && devS().autoDrive!==false && r===null){ this.login(true); return true; }
     return false;
   }
 };
