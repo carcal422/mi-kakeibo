@@ -132,42 +132,74 @@ svg text{fill:var(--mut);font-size:9px}
 .qa button{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:9px 2px;cursor:pointer;font-size:.72rem;line-height:1.15;color:var(--tx)}
 .qa button span{display:block;font-size:1.25rem;margin-bottom:3px}
 .qa.q3{grid-template-columns:repeat(3,1fr)}
-/* Metas de la casa: cartas que se deslizan y se voltean */
-.mgrow{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;margin:0 -4px;scrollbar-width:none}
+/* Metas de la casa: cartas que se deslizan y se voltean (estilo "resumen del año", reimaginado) */
+.mgrow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 8% 16px;margin:0 -16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .mgrow::-webkit-scrollbar{display:none}
-.mgc{flex:0 0 84%;max-width:360px;aspect-ratio:3/4.1;perspective:1400px;scroll-snap-align:center;cursor:pointer}
-.mgc.add{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:2px dashed var(--line);border-radius:24px;color:var(--mut);font-weight:700;aspect-ratio:3/4.1}
-.mgi{position:relative;width:100%;height:100%;transition:transform .7s cubic-bezier(.3,.9,.3,1);transform-style:preserve-3d}
+.mgc{flex:0 0 84%;max-width:360px;aspect-ratio:3/4.2;perspective:1600px;scroll-snap-align:center;cursor:pointer;animation:mgIn .6s cubic-bezier(.2,.9,.3,1.2) both}
+.mgc:nth-child(2){animation-delay:.08s}.mgc:nth-child(3){animation-delay:.16s}
+@keyframes mgIn{from{opacity:0;transform:translateY(24px) scale(.94)}to{opacity:1;transform:none}}
+.mgc.add{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;border-radius:28px;color:var(--tx);font-weight:800;text-align:center;
+  background:linear-gradient(var(--bg),var(--bg)) padding-box,conic-gradient(from 0deg,#ff5f6d,#ffc371,#7ef0b8,#4facfe,#c471f5,#ff5f6d) border-box;border:2.5px dashed transparent}
+.mgc.add .plus{width:64px;height:64px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-size:2rem;background:conic-gradient(from 0deg,#ff5f6d,#ffc371,#7ef0b8,#4facfe,#c471f5,#ff5f6d);color:#111;box-shadow:0 8px 24px #0005}
+.mgi{position:relative;width:100%;height:100%;transition:transform .8s cubic-bezier(.25,1.2,.35,1);transform-style:preserve-3d}
 .mgc.fl .mgi{transform:rotateY(180deg)}
-.mgf,.mgb{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:24px;overflow:hidden;box-shadow:0 10px 30px #0006}
-.mgf{background-size:cover;background-position:center;display:flex;flex-direction:column;justify-content:flex-end;color:#fff}
-.mgf .sh{position:absolute;inset:0;background:linear-gradient(180deg,#0000 35%,#000a 72%,#000d)}
-.mgf .in{position:relative;padding:18px 18px 20px}
-.mgf .em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:6rem;opacity:.9}
-.mgf h3{margin:0 0 10px;font-size:1.45rem;line-height:1.15;text-shadow:0 2px 8px #0008;color:#fff}
-.mgbar{height:12px;border-radius:99px;background:#ffffff33;overflow:hidden}
-.mgbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7ef0b8,#2fd38a);box-shadow:0 0 12px #2fd38a88;transition:width .8s}
-.mgf .val{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;font-weight:800;text-shadow:0 1px 6px #0009}
-.mgf .val b{font-size:1.25rem}
-.mgflip{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:99px;border:0;background:#0006;color:#fff;font-size:1.1rem;backdrop-filter:blur(6px);z-index:2}
-.mgb{transform:rotateY(180deg);background:var(--card);border:1px solid var(--line);overflow-y:auto;padding:16px;color:var(--txt)}
-.mgb .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.mgb .hd .th{width:44px;height:44px;border-radius:12px;background-size:cover;background-position:center;flex:none;display:flex;align-items:center;justify-content:center;font-size:1.5rem}
-.mgb .sec{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:14px 0 6px;font-weight:700}
+.mgf,.mgb{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:28px;overflow:hidden;box-shadow:0 18px 40px -12px #000a,0 2px 0 #ffffff14 inset}
+.mgf{background-size:cover;background-position:center;display:flex;flex-direction:column;justify-content:space-between;color:#fff;isolation:isolate}
+.mgf::after,.mgb::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.07;z-index:1;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.mgf .tint{position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,#0000 30%,var(--gc2) 78%,var(--gc3));opacity:.92}
+.mgf.ph .tint{background:linear-gradient(180deg,#00000040 0%,#0000 22%,#0000 40%,#000000b3 72%,#000000e6)}
+.mgf .sheen{position:absolute;inset:0;z-index:1;background:linear-gradient(115deg,#0000 40%,#ffffff24 50%,#0000 60%) no-repeat;background-size:250% 100%;animation:sheen 6s ease-in-out infinite;pointer-events:none}
+@keyframes sheen{0%,60%{background-position:120% 0}100%{background-position:-120% 0}}
+.mgf .blob{position:absolute;border-radius:50%;filter:blur(28px);opacity:.75;z-index:0;animation:float 9s ease-in-out infinite alternate}
+@keyframes float{to{transform:translate(18px,-22px) scale(1.15)}}
+.mgf .emo{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;font-size:7.5rem;filter:drop-shadow(0 14px 22px #0006);padding-bottom:28%}
+.mgtop{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 14px 0 16px}
+.mgtag{font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;padding:6px 10px;border-radius:99px;background:#00000059;border:1px solid #ffffff26}
+.mgflip{width:40px;height:40px;border-radius:99px;border:1px solid #ffffff2e;background:#00000059;color:#fff;font-size:1.15rem;cursor:pointer}
+.mgf .in{position:relative;z-index:2;padding:0 20px 22px}
+.mgf h3{margin:0 0 6px;font-size:1.85rem;line-height:1.02;font-weight:900;letter-spacing:-.025em;color:#fff;text-shadow:0 3px 14px #0007}
+.mgbig{font-size:3.6rem;font-weight:900;letter-spacing:-.05em;line-height:.95;text-shadow:0 4px 18px #0006}
+.mgbig small{font-size:1.3rem;letter-spacing:-.02em;opacity:.9;margin-left:2px}
+.mgsub{font-size:.9rem;font-weight:700;opacity:.92;margin-top:4px;text-shadow:0 1px 6px #0008}
+.mgbar{position:relative;height:14px;border-radius:99px;background:#ffffff38;overflow:hidden;margin-top:12px;box-shadow:0 1px 0 #ffffff22 inset}
+.mgbar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,var(--ga,#7ef0b8),var(--gb,#2fd38a));box-shadow:0 0 16px var(--gb,#2fd38a);animation:grow 1.3s cubic-bezier(.2,.9,.2,1) both;overflow:hidden}
+.mgbar i::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,#ffffff38 0 8px,#0000 8px 16px);animation:stripes 1.2s linear infinite}
+@keyframes grow{from{width:0}}
+@keyframes stripes{to{background-position:32px 0}}
+.mgdone{display:inline-block;margin-top:10px;font-size:.78rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;border-radius:99px;background:#fff;color:#111}
+.mgb{transform:rotateY(180deg);overflow-y:auto;padding:18px 16px 18px;color:#fff;background:radial-gradient(120% 70% at 100% 0%,var(--gc1) 0%,#0000 60%),linear-gradient(165deg,var(--gc2),var(--gc3))}
+.mgb>*{position:relative;z-index:2}
+.mgb .hd{display:flex;align-items:center;gap:10px}
+.mgb .th{width:46px;height:46px;border-radius:14px;background-size:cover;background-position:center;flex:none;display:flex;align-items:center;justify-content:center;font-size:1.6rem;box-shadow:0 4px 14px #0005}
+.mgb .ttl{font-weight:900;font-size:1.15rem;letter-spacing:-.02em;line-height:1.1}
+.mgb .mut{color:#ffffffb3}
+.mgring{display:flex;align-items:center;gap:14px;margin:14px 0 4px}
+.mgring svg{flex:none;filter:drop-shadow(0 6px 14px #0005)}
+.mgring .rv{font-size:1.35rem;font-weight:900;letter-spacing:-.03em;line-height:1.05;word-break:break-word}
+.mgring>div{min-width:0}
+.mgb .sec{font-size:.68rem;text-transform:uppercase;letter-spacing:.16em;color:#ffffffc0;margin:16px 0 8px;font-weight:900}
 .mgb .st{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mgb .st div{background:var(--card2);border-radius:14px;padding:9px 10px}
-.mgb .st span{display:block;font-size:.7rem;color:var(--mut)}
-.mgb .st b{font-size:.98rem}
-.mgb .who{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.88rem}
-.mgb .who .av{width:28px;height:28px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:none;font-size:.8rem}
-.mgb .who .mb{flex:1;height:7px;background:var(--card2);border-radius:99px;overflow:hidden}
-.mgb .who .mb i{display:block;height:100%;border-radius:99px}
-.mgb .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
-.mgdots{display:flex;justify-content:center;gap:6px;margin-top:-4px}
-.mgdots i{width:7px;height:7px;border-radius:99px;background:var(--line)}
+.mgb .st div{background:#ffffff1f;border:1px solid #ffffff1a;border-radius:16px;padding:10px 11px}
+.mgb .st span{display:block;font-size:.68rem;color:#ffffffb8;font-weight:600}
+.mgb .st b{font-size:1.02rem;font-weight:900;letter-spacing:-.01em}
+.mgb .who{display:flex;align-items:center;gap:9px;margin:8px 0;font-size:.88rem;font-weight:700}
+.mgb .who .av{width:30px;height:30px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#111;background:#fff;flex:none;font-size:.82rem}
+.mgb .who .mb{flex:1;height:9px;background:#ffffff26;border-radius:99px;overflow:hidden}
+.mgb .who .mb i{display:block;height:100%;border-radius:99px;background:#fff;animation:grow 1.2s cubic-bezier(.2,.9,.2,1) both}
+.mgb .mv{display:flex;justify-content:space-between;gap:8px;font-size:.8rem;padding:7px 0;border-bottom:1px solid #ffffff1a}
+.mgb .chips .chip{background:#ffffff1f;border-color:#ffffff33;color:#fff}
+.mgb .chips .chip.on{background:#fff;color:#111;border-color:#fff}
+.mgb .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.mgb .acts .btn{background:#fff;color:#111;border:0;font-weight:800}
+.mgb .acts .btn.ghost{background:#ffffff24;color:#fff;border:1px solid #ffffff38}
+.mgdots{display:flex;justify-content:center;gap:6px;margin:-6px 0 8px}
+.mgdots i{width:7px;height:7px;border-radius:99px;background:var(--line);transition:all .3s}
+.mgdots i.on{width:20px;background:var(--acc)}
 @keyframes cf{0%{transform:translateY(-10vh) rotate(0)}100%{transform:translateY(110vh) rotate(720deg)}}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden}
 .confetti i{position:absolute;top:0;width:9px;height:14px;border-radius:2px;animation:cf 2.6s ease-in forwards}
+@media (prefers-reduced-motion:reduce){.mgc,.mgbar i,.mgf .sheen,.mgf .blob,.mgb .who .mb i{animation:none}}
 </style>
 </head>
 <body>
@@ -183,7 +215,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.15.0';
+const APP_VERSION = '8.15.1';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -871,33 +903,43 @@ function goalValue(g,st){
   if(show==='money') return `<span>de ${fmt(st.target)}</span><b>${fmt(st.bal)}</b>`;
   return `<b>${fmt(st.bal)}</b><span style="opacity:.95">${Math.floor(st.pct)}% de ${fmt(st.target)}</span>`;
 }
+function goalPalette(col){ return {c1:shade(col,18),c2:shade(col,-8),c3:shade(col,-48),a:shade(col,40),b:shade(col,10)}; }
+function goalFront(g,st){
+  const show=g.show||'both', pct=Math.floor(st.pct);
+  if(show==='pct') return `<div class="mgbig">${pct}<small>%</small></div><div class="mgsub">de la meta</div>`;
+  if(show==='money') return `<div class="mgbig" style="font-size:2.7rem">${fmt(st.bal)}</div><div class="mgsub">de ${fmt(st.target)}</div>`;
+  return `<div class="mgbig">${pct}<small>%</small></div><div class="mgsub">${fmt(st.bal)} de ${fmt(st.target)}</div>`;
+}
+function ring(pct,size=92){ const r=(size-14)/2, c=2*Math.PI*r, v=Math.max(0,Math.min(100,pct));
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#ffffff2e" stroke-width="12"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-v/100)}" transform="rotate(-90 ${size/2} ${size/2})" style="transition:stroke-dashoffset 1s"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" style="fill:#fff;font-size:${Math.round(size*.25)}px;font-weight:900;letter-spacing:-.03em">${Math.floor(v)}%</text></svg>`; }
 function goalCard(d,g){
-  const st=goalStats(d,g), col=g.color||MG_COLORS[0], fl=ui.flip&&ui.flip[g.id];
-  const bg=g.img?`background-image:url(${g.img})`:`background:radial-gradient(circle at 30% 20%,${col},${shade(col,-45)})`;
-  const avc=['#3b82f6','#ec4899','#f59e0b','#14b8a6'];
-  const mv=x=>{ const n=x.kind==='g'?'🛍️ '+esc(x.note||'Uso de la meta'):x.kind==='ma'?'＋ '+esc(spName(d,x.who))+(x.src==='fund'?' · del fondo':' · de lo suyo'):'－ '+esc(spName(d,x.who))+(x.to==='fund'?' · al fondo':' · retiró');
-    return `<div class="between xs" style="margin:5px 0"><span class="ell">${n}</span><span style="white-space:nowrap">${x.kind==='ma'?'':'-'}${fmt(x.amount)} · ${shortD(x.date)}</span></div>`; };
+  const st=goalStats(d,g), col=g.color||MG_COLORS[0], P=goalPalette(col), fl=ui.flip&&ui.flip[g.id];
+  const vars=`--gc1:${P.c1};--gc2:${P.c2};--gc3:${P.c3};--ga:${P.a};--gb:#fff`;
+  const front=g.img?`background-image:url(${g.img})`:`background:linear-gradient(160deg,${P.c1},${P.c3})`;
+  const mv=x=>{ const n=x.kind==='g'?'🛍️ '+esc(x.note||'Uso de la meta'):x.kind==='ma'?esc(spName(d,x.who))+(x.src==='fund'?' · del fondo':' · de lo suyo'):esc(spName(d,x.who))+(x.to==='fund'?' · al fondo':' · retiró');
+    return `<div class="mv"><span class="ell">${x.kind==='ma'?'↗':'↘'} ${n}</span><b style="white-space:nowrap">${x.kind==='ma'?'+':'−'}${fmt(x.amount)} <span class="mut" style="font-weight:600">${shortD(x.date)}</span></b></div>`; };
   const maxBy=Math.max(1,...st.by.map(b=>Math.abs(b.v)));
-  return `<div class="mgc ${fl?'fl':''}" id="mg_${g.id}" data-a="mgFlip" data-id="${g.id}"><div class="mgi">
-    <div class="mgf" style="${bg}">${g.img?'':`<div class="em">${esc(g.emoji||'🎯')}</div>`}<div class="sh"></div>
-      <button class="mgflip" data-a="mgFlip" data-id="${g.id}" aria-label="Voltear">↻</button>
-      <div class="in"><h3>${esc(g.name)}</h3><div class="mgbar"><i style="width:${st.pct}%"></i></div><div class="val">${goalValue(g,st)}</div>
-      ${st.pct>=100?`<div class="xs" style="margin-top:6px;font-weight:700">🎉 ¡Meta cumplida!</div>`:''}</div></div>
+  return `<div class="mgc ${fl?'fl':''}" id="mg_${g.id}" data-a="mgFlip" data-id="${g.id}" style="${vars}"><div class="mgi">
+    <div class="mgf ${g.img?'ph':''}" style="${front}">
+      ${g.img?'':`<div class="blob" style="width:60%;height:45%;left:-10%;top:-5%;background:${P.a}"></div><div class="blob" style="width:55%;height:40%;right:-15%;top:30%;background:${shade(col,-25)};animation-delay:-3s"></div><div class="emo">${esc(g.emoji||'🎯')}</div>`}
+      <div class="tint"></div><div class="sheen"></div>
+      <div class="mgtop"><span class="mgtag">🏠 Meta de la casa</span><button class="mgflip" data-a="mgFlip" data-id="${g.id}" aria-label="Voltear">↻</button></div>
+      <div class="in"><h3>${esc(g.name)}</h3>${goalFront(g,st)}<div class="mgbar"><i style="width:${st.pct}%"></i></div>
+        ${st.pct>=100?`<span class="mgdone">🎉 ¡Lo lograron!</span>`:g.due?`<div class="mgsub" style="font-size:.78rem;margin-top:8px;opacity:.85">🗓️ Para el ${shortD(g.due)}</div>`:''}</div></div>
     <div class="mgb">
-      <div class="hd"><div class="th" style="${g.img?`background-image:url(${g.img})`:`background:${col}`}">${g.img?'':esc(g.emoji||'🎯')}</div><div class="grow"><b>${esc(g.name)}</b><div class="xs mut">${st.pct>=100?'🎉 Cumplida':Math.floor(st.pct)+'% · faltan '+fmt(st.falta)}</div></div><button class="mgflip" style="position:static;background:var(--card2);color:var(--txt)" data-a="mgFlip" data-id="${g.id}">↻</button></div>
-      <div class="mgbar" style="background:var(--card2)"><i style="width:${st.pct}%"></i></div>
-      <div class="st" style="margin-top:12px"><div><span>Llevan</span><b>${fmt(st.bal)}</b></div><div><span>Meta</span><b>${fmt(st.target)}</b></div>
-        <div><span>Empezaron</span><b>${st.first?shortD(st.first):'—'}</b></div><div><span>Fecha objetivo</span><b>${g.due?shortD(g.due):'Sin fecha'}</b></div></div>
-      ${st.falta>0?`<div class="sec">🧭 Ritmo</div>${st.plan&&!st.plan.late?`<div class="st"><div><span>Por quincena (los dos)</span><b>${fmt(st.plan.perQ)}</b></div><div><span>Cada uno por quincena</span><b>${fmt(st.plan.perQEach)}</b></div><div><span>Al día</span><b>${fmt(st.plan.perDay)}</b></div><div><span>Quedan</span><b>${st.plan.days} días</b></div></div>`
-        :st.plan&&st.plan.late?`<p class="xs" style="color:var(--warn)">⏰ La fecha ya pasó. Pongan una nueva en Editar.</p>`
+      <div class="hd"><div class="th" style="${g.img?`background-image:url(${g.img})`:`background:${P.c1}`}">${g.img?'':esc(g.emoji||'🎯')}</div><div class="grow"><div class="ttl">${esc(g.name)}</div><div class="xs mut">${st.pct>=100?'¡Meta cumplida!':'Faltan '+fmt(st.falta)}</div></div><button class="mgflip" data-a="mgFlip" data-id="${g.id}">↻</button></div>
+      <div class="mgring">${ring(st.pct,112)}<div><div class="xs mut" style="font-weight:700">LLEVAN</div><div class="rv">${fmt(st.bal)}</div><div class="xs mut">de ${fmt(st.target)}</div></div></div>
+      <div class="st"><div><span>Empezaron</span><b>${st.first?shortD(st.first):'—'}</b></div><div><span>Fecha objetivo</span><b>${g.due?shortD(g.due):'Sin fecha'}</b></div></div>
+      ${st.falta>0?`<div class="sec">🧭 El ritmo</div>${st.plan&&!st.plan.late?`<div class="st"><div><span>Los dos, por quincena</span><b>${fmt(st.plan.perQ)}</b></div><div><span>Cada uno, por quincena</span><b>${fmt(st.plan.perQEach)}</b></div><div><span>Al día</span><b>${fmt(st.plan.perDay)}</b></div><div><span>Quedan</span><b>${st.plan.days} días</b></div></div>`
+        :st.plan&&st.plan.late?`<p class="xs">⏰ La fecha ya pasó. Pongan una nueva en Editar.</p>`
         :`<p class="xs mut">${st.eta?'A su ritmo de los últimos 2 meses ('+fmt(st.perMonth)+' al mes) llegan en unos '+st.eta+' mes'+(st.eta>1?'es':'')+'.':'Pónganle fecha objetivo y les digo cuánto aportar por quincena.'}</p>`}`:''}
-      <div class="sec">👥 Quién ha aportado</div>
-      ${st.by.map((b,i)=>`<div class="who"><div class="av" style="background:${avc[i%4]}">${esc((b.name||'?').slice(0,1).toUpperCase())}</div><span style="min-width:70px">${esc(b.name)}</span><div class="mb"><i style="width:${Math.max(0,b.v)/maxBy*100}%;background:${avc[i%4]}"></i></div><b class="sm">${fmt(b.v)}</b></div>`).join('')}
+      <div class="sec">👥 Quién ha puesto</div>
+      ${st.by.map(b=>`<div class="who"><div class="av">${esc((b.name||'?').slice(0,1).toUpperCase())}</div><span style="min-width:72px">${esc(b.name)}</span><div class="mb"><i style="width:${Math.max(0,b.v)/maxBy*100}%"></i></div><span>${fmt(b.v)}</span></div>`).join('')}
       <div class="sec">💳 De dónde salió</div>
-      <div class="st"><div><span>🏦 Del fondo de la casa</span><b>${fmt(st.fromFund)}</b></div><div><span>👤 De lo personal</span><b>${fmt(st.fromOwn)}</b></div></div>
-      ${st.used?`<p class="xs mut" style="margin-top:6px">🛍️ Ya se usaron ${fmt(st.used)} de esta meta.</p>`:''}
-      ${st.moves.length?`<div class="sec">🗓️ Últimos movimientos</div>${st.moves.slice(0,6).map(mv).join('')}`:''}
-      <div class="sec">👁️ En la carta mostrar</div><div class="chips">${[['money','💲 Dinero'],['pct','% Porcentaje'],['both','Ambos']].map(([v,l])=>`<button class="chip ${(g.show||'both')===v?'on':''}" data-a="mgShow" data-id="${g.id}" data-v="${v}">${l}</button>`).join('')}</div>
+      <div class="st"><div><span>🏦 Fondo de la casa</span><b>${fmt(st.fromFund)}</b></div><div><span>👤 Plata de cada uno</span><b>${fmt(st.fromOwn)}</b></div></div>
+      ${st.used?`<p class="xs mut" style="margin-top:8px">🛍️ Ya usaron ${fmt(st.used)} de esta meta.</p>`:''}
+      ${st.moves.length?`<div class="sec">🗓️ Lo último</div>${st.moves.slice(0,6).map(mv).join('')}`:''}
+      <div class="sec">👁️ En el frente mostrar</div><div class="chips">${[['money','💲 Dinero'],['pct','% Porcentaje'],['both','Ambos']].map(([v,l])=>`<button class="chip ${(g.show||'both')===v?'on':''}" data-a="mgShow" data-id="${g.id}" data-v="${v}">${l}</button>`).join('')}</div>
       <div class="acts"><button class="btn sm" data-a="mgMove" data-id="${g.id}" data-k="ma">＋ Aportar</button><button class="btn ghost sm" data-a="mgMove" data-id="${g.id}" data-k="mw">－ Sacar</button>
         ${st.bal>0?`<button class="btn ghost sm" data-a="mgUse" data-id="${g.id}">🛍️ Usar la meta</button>`:''}<button class="btn ghost sm" data-a="mgEdit" data-id="${g.id}">✏️ Editar</button></div>
     </div></div></div>`;
@@ -905,9 +947,12 @@ function goalCard(d,g){
 function goalsSection(d){
   const G=goalsOf(d);
   return `<div class="between" style="margin:4px 4px 8px"><h3 style="margin:0">🎯 Metas de la casa</h3>${G.length?`<button class="link sm" data-a="mgNew">+ Nueva</button>`:''}</div>
-    <div class="mgrow">${G.map(g=>goalCard(d,g)).join('')}<div class="mgc add" data-a="mgNew"><div style="font-size:2.4rem">＋</div>${G.length?'Otra meta':'Crea su primera meta'}<div class="xs" style="font-weight:400;max-width:70%;text-align:center">Con foto, barra de progreso y todo lo que han ahorrado juntos</div></div></div>
-    ${G.length>1?`<p class="xs mut" style="text-align:center;margin:-6px 0 12px">Desliza para ver las demás · toca una carta para voltearla</p>`:G.length?`<p class="xs mut" style="text-align:center;margin:-6px 0 12px">Toca la carta para voltearla y ver los detalles</p>`:''}`;
+    <div class="mgrow" id="mgrow">${G.map(g=>goalCard(d,g)).join('')}<div class="mgc add" data-a="mgNew"><div class="plus">＋</div><div style="font-size:1.1rem">${G.length?'Otra meta':'Su primera meta'}</div><div class="xs mut" style="font-weight:500;max-width:72%">Pónganle una foto de lo que sueñan y vean cómo se llena la barra</div></div></div>
+    <div class="mgdots" id="mgdots">${G.concat([0]).map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>
+    ${G.length?`<p class="xs mut" style="text-align:center;margin:0 0 14px">${G.length>1?'Desliza para ver las demás · ':''}Toca una carta para voltearla</p>`:''}`;
 }
+document.addEventListener('scroll',e=>{ const r=e.target; if(!r||r.id!=='mgrow') return; const dots=document.querySelectorAll('#mgdots i'); if(!dots.length) return;
+  const w=r.firstElementChild?r.firstElementChild.getBoundingClientRect().width+14:1, k=Math.round(r.scrollLeft/w); dots.forEach((x,i)=>x.classList.toggle('on',i===k)); },true);
 function confetti(){
   const el=document.createElement('div'); el.className='confetti';
   for(let i=0;i<70;i++){ const c=document.createElement('i'); c.style.left=Math.random()*100+'%'; c.style.background=MG_COLORS[i%MG_COLORS.length]; c.style.animationDelay=(Math.random()*.8)+'s'; c.style.transform='rotate('+Math.random()*360+'deg)'; el.appendChild(c); }
