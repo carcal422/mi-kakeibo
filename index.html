@@ -132,6 +132,43 @@ svg text{fill:var(--mut);font-size:9px}
 .qa button{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:9px 2px;cursor:pointer;font-size:.72rem;line-height:1.15;color:var(--tx)}
 .qa button span{display:block;font-size:1.25rem;margin-bottom:3px}
 .qa.q3{grid-template-columns:repeat(3,1fr)}
+/* Mascota: el cerdito */
+.pigw{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 6px;border-radius:22px;background:linear-gradient(135deg,#ffd6e2,#ffeaf0);color:#5a2338;margin-bottom:12px;border:1px solid #ffc2d3;cursor:pointer;position:relative;overflow:hidden}
+[data-theme=dark] .pigw,.dark .pigw{background:linear-gradient(135deg,#4a2433,#2c1a22);color:#ffe3ec;border-color:#6b3247}
+.pigw .pv{width:86px;height:86px;flex:none;position:relative}
+.pigw .txt{flex:1;min-width:0}
+.pigw .nm{font-weight:900;font-size:1.02rem;letter-spacing:-.01em}
+.pigw .md{font-size:.82rem;opacity:.85;margin-top:1px}
+.pigw .row3{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.pigw .pill2{font-size:.74rem;font-weight:800;padding:4px 9px;border-radius:99px;background:#ffffffaa;color:#5a2338}
+.dark .pigw .pill2,[data-theme=dark] .pigw .pill2{background:#ffffff1c;color:#ffe3ec}
+.pigsvg{width:100%;height:100%;overflow:visible}
+.pigsvg .bob{animation:pigBob 2.6s ease-in-out infinite;transform-origin:100px 190px}
+.pigsvg.happy .bob{animation:pigHop 1.4s ease-in-out infinite}
+.pigsvg.sad .bob{animation:pigBob 4s ease-in-out infinite}
+@keyframes pigBob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-3px) scaleY(1.015)}}
+@keyframes pigHop{0%,100%{transform:translateY(0)}30%{transform:translateY(-9px) rotate(-2deg)}55%{transform:translateY(0) scaleY(.96)}70%{transform:translateY(-4px) rotate(2deg)}}
+.pigsvg .blink{animation:blink 4.5s infinite;transform-origin:center 88px}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.pigsvg .tail{animation:wag 1.2s ease-in-out infinite;transform-origin:150px 150px}
+@keyframes wag{50%{transform:rotate(14deg)}}
+.heart{position:absolute;pointer-events:none;font-size:1.4rem;animation:heart 1.3s ease-out forwards;z-index:5}
+@keyframes heart{from{opacity:1;transform:translateY(0) scale(.6)}to{opacity:0;transform:translateY(-70px) scale(1.3)}}
+.food{position:absolute;left:50%;top:-10px;font-size:1.6rem;animation:food 1.1s cubic-bezier(.5,0,.8,.4) forwards;z-index:5}
+@keyframes food{0%{transform:translate(-50%,-30px) rotate(0);opacity:0}20%{opacity:1}85%{transform:translate(-50%,48px) rotate(200deg) scale(.9);opacity:1}100%{transform:translate(-50%,52px) scale(0);opacity:0}}
+.coinpop{position:absolute;right:14px;top:10px;font-weight:900;color:#c98a00;animation:heart 1.6s ease-out .9s both}
+.pigroom{border-radius:28px;padding:16px;text-align:center;position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#fff3d6 0%,#ffd6e2 55%,#f5b7cc 100%);color:#5a2338}
+.dark .pigroom,[data-theme=dark] .pigroom{background:radial-gradient(120% 80% at 50% 0%,#5b3a2a 0%,#4a2433 55%,#2a1520 100%);color:#ffe3ec}
+.pigroom .floor{position:absolute;left:-10%;right:-10%;bottom:-40px;height:90px;border-radius:50%;background:#00000014}
+.shop{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.shop button{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:16px;padding:8px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:.72rem;font-weight:700;position:relative}
+.shop button .ic{width:58px;height:58px;overflow:hidden;border-radius:14px}
+.shop button .ic .pigsvg{overflow:hidden}
+.shop button.own{border-color:#ffb6c8}
+.shop button.worn{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--card2))}
+.shop button.lock{opacity:.55}
+.pigshield .btn{white-space:nowrap;flex:none}
+.shop .pr{font-weight:900;color:#c98a00}
 /* Celebraciones tipo juego */
 .rw{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;color:#fff;
   background:radial-gradient(90% 60% at 50% 35%,#ff9d3d 0%,#ff5f2e 38%,#7a1fa2 100%);animation:rwIn .35s ease-out both}
@@ -258,7 +295,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.18.0';
+const APP_VERSION = '8.19.0';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -1466,7 +1503,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyThem
 
 /* ---------- navegación ---------- */
 const MAIN = ['inicio','movs','resumen','mas'];
-const TITLES = {compartir:'Compartir mis finanzas', cuentas:'Cuentas y tarjetas', cuenta:'Cuenta', espacios:'Espacios compartidos', spajustes:'Ajustes del espacio', inicio:'Mi Kakeibo', movs:'Movimientos', resumen:'Resumen', mas:'Más', mes:'Planear el mes', reflexion:'Reflexión del mes', metas:'Metas de ahorro', deseos:'Lista de deseos', ajustes:'Ajustes', historial:'Historial', ayuda:'Cómo usar Mi Kakeibo'};
+const TITLES = {chancho:'Tu cerdito', compartir:'Compartir mis finanzas', cuentas:'Cuentas y tarjetas', cuenta:'Cuenta', espacios:'Espacios compartidos', spajustes:'Ajustes del espacio', inicio:'Mi Kakeibo', movs:'Movimientos', resumen:'Resumen', mas:'Más', mes:'Planear el mes', reflexion:'Reflexión del mes', metas:'Metas de ahorro', deseos:'Lista de deseos', ajustes:'Ajustes', historial:'Historial', ayuda:'Cómo usar Mi Kakeibo'};
 let ui = {tab:'inicio', stack:[], month:ymOf(todayStr()), filter:'all', q:'', form:null, modal:null};
 let ignorePop=0;
 function go(t){
@@ -1499,7 +1536,7 @@ function render(){
   }
   if(ui.tab==='inicio'||ui.tab==='movs'||(Peers.list().length&&['resumen','cuentas'].includes(ui.tab))) h+=spaceSwitch();
   if(ui.space && !Spaces.get(ui.space)) ui.space=null;
-  h+=(ui.space&&ui.tab==='inicio'?vSpace:ui.space&&ui.tab==='movs'?vSpMovs:{cuentas:vCuentas, cuenta:vCuenta, espacios:vEspacios, spajustes:vSpAjustes, inicio:vInicio, movs:vMovs, resumen:vResumen, mas:vMas, mes:vMes, reflexion:vReflexion, metas:vMetas, deseos:vDeseos, ajustes:vAjustes, historial:vHistorial, ayuda:vAyuda, compartir:vCompartir}[ui.tab]||vInicio)();
+  h+=(ui.space&&ui.tab==='inicio'?vSpace:ui.space&&ui.tab==='movs'?vSpMovs:{cuentas:vCuentas, cuenta:vCuenta, espacios:vEspacios, spajustes:vSpAjustes, inicio:vInicio, movs:vMovs, resumen:vResumen, mas:vMas, mes:vMes, reflexion:vReflexion, metas:vMetas, deseos:vDeseos, ajustes:vAjustes, historial:vHistorial, ayuda:vAyuda, compartir:vCompartir, chancho:vChancho}[ui.tab]||vInicio)();
   h+=`</div>`+nav();
   $('#app').innerHTML=h;
   if(ui.tab==='movs' && !ui.space) fillTx();
@@ -1518,6 +1555,7 @@ function monthNav(){
 /* ---------- INICIO ---------- */
 function vInicio(){
   const ym=ui.month, st=stats(ym), m=st.m, t=todayStr(), isCur=ym===ymOf(t);
+  if(!MY) pigShieldCheck();
   let h=streakChip()+eveningCard()+(MY?'':loanReminders())+badDatesCard()+weekCard();
   if(isQ()) h+=qTop(); else {
   if(!m.setup){
@@ -1734,6 +1772,7 @@ function vMas(){
   return `<div class="card"><b>🎛️ Modo de la app</b><div class="chips" style="margin-top:8px"><button class="chip ${simple?'on':''}" data-a="uiMode" data-v="simple">✨ Sencillo</button><button class="chip ${!simple?'on':''}" data-a="uiMode" data-v="detail">📊 Detallado</button></div>
     <p class="xs mut" style="margin-top:6px">${simple?'Solo lo esencial: cuánto te queda, anotar rápido, racha y tu semana.':'Todo: pilares, presupuestos, análisis, reflexión y más.'}</p>
     <div class="li" style="margin-top:6px"><span class="grow sm">📊 Racha y resumen semanal</span><button class="chip ${S.settings.weekly!==false?'on':''}" data-a="weeklyTog">${S.settings.weekly!==false?'Activado':'Apagado'}</button></div>
+    <div class="li"><span class="grow sm">🐷 Mascota (cerdito con monedas y disfraces)</span><button class="chip ${S.settings.pigOn!==false?'on':''}" data-a="pigTog">${S.settings.pigOn!==false?'Activado':'Apagado'}</button></div>
     <div class="li"><span class="grow sm">🎉 Celebraciones al anotar (tipo juego)</span><button class="chip ${S.settings.celebrate!==false?'on':''}" data-a="celebTog">${S.settings.celebrate!==false?'Activado':'Apagado'}</button></div>
     <div class="li"><span class="grow sm">⚡ El botón + abre el anotado rápido</span><button class="chip ${S.settings.quickAdd!==false?'on':''}" data-a="quickTog">${S.settings.quickAdd!==false?'Activado':'Apagado'}</button></div></div>
     <div class="card menu">
@@ -1926,6 +1965,7 @@ function vAyuda(){
   <div class="card"><h3>👛 Bolsillos</h3><p class="sm">Si en una cuenta separas plata para cosas distintas (la casa, la moto, el ahorro), entra a la cuenta y toca <b>Crear</b> en Bolsillos. Lo que no está en ningún bolsillo queda en la <b>cuenta principal</b>, como en Nu o Nequi: si pasas 17.000 a un bolsillo, la principal baja 17.000 y el bolsillo queda con 17.000; el total no cambia. Al anotar un gasto o un ingreso eliges de qué bolsillo sale o a cuál llega. Pasar plata entre bolsillos no es gasto ni paga 4×1000, y el saldo de la cuenta no cambia. Un bolsillo ligado a Casa se elige solo al anotar gastos de la casa, y "Usar lo de mis cuentas" en la quincena no cuenta lo guardado en bolsillos. Si borras un bolsillo, su plata vuelve a la cuenta principal.</p></div>
   <div class="card"><h3>🤝 Sacar prestado de la casa</h3><p class="sm">Si entre los dos acuerdan sacar plata del fondo para algo personal, en Casa toca <b>🤝 Sacar prestado</b>: pon cuánto, para qué y, si quieres, para cuándo lo repones. El fondo baja mientras se debe, los dos ven "Le deben a la casa" y en tu Inicio aparece un recordatorio hasta que lo repongas. Con <b>Reponer</b> lo devuelves todo o por partes. Sacarlo y reponerlo no cuenta como gasto ni como ingreso tuyo; lo que compres con esa plata sí lo anotas como gasto normal.</p></div>
   <div class="card"><h3>💸 Préstamos entre ustedes</h3><p class="sm">En Casa, <b>💸 Préstamo entre los dos</b> anota cuando uno le presta al otro: quién presta, a quién, para qué y para cuándo. Los dos ven quién le debe a quién, a cada uno le sale el recordatorio en Inicio y con <b>Pagar</b> / <b>Me pagó</b> se abona. No toca el fondo de la casa. Para llevar préstamos con otra persona (un amigo, un familiar), crea otro espacio compartido con esa persona, por ejemplo "Préstamos con Juan".</p></div>
+  <div class="card"><h3>🐷 Tu cerdito</h3><p class="sm">Arriba en Inicio vive tu cerdito. Cada día que anotas algo (aunque sea "No gasté nada") lo alimentas y ganas 🪙 1 moneda; cada semana completa de racha te da 7 monedas extra, y algunos días hay regalitos. Con las monedas le compras disfraces en la tienda (toca "Tienda") y escudos que cuidan tu racha si un día se te olvida. Crece con los días anotados y nunca se fija en cuánto gastas: solo en que anotes. Tócalo para hacerle cariños. Se apaga en Más.</p></div>
   <div class="card"><h3>⚡ Anotar en 3 toques</h3><p class="sm">Toca <b>+</b>, escribe el monto en el teclado y toca en qué fue (las categorías que más usas salen primero). Queda anotado con la fecha de hoy y tu cuenta principal. Lo que repites (como el pasaje) aparece en "De siempre": un toque y listo. Si se te pasó anotar, usa <b>🏦 Cuadrar con el banco</b>: pones lo que tienes y la app calcula lo que gastaste sin anotar. En Más puedes elegir el <b>modo sencillo</b> o el <b>detallado</b>, y prender o apagar la racha y el resumen semanal.</p></div>
   <div class="card"><h3>🎯 Metas de la casa</h3><p class="sm">En Casa, debajo del fondo, están las cartas de sus metas: con foto, nombre y barra de progreso. Deslízalas para pasar de una a otra y tócalas para voltearlas: atrás ven quién ha aportado, de dónde salió la plata, el ritmo por quincena y los últimos movimientos. Al aportar eligen si sale del fondo de la casa o de la plata de cada uno (incluso de un bolsillo). Al cumplirla, con "Usar la meta" anotan la compra pagada con esa plata.</p></div>
   <div class="card"><h3>💞 Ver las finanzas de tu pareja</h3><p class="sm">En <b>Más › Compartir mis finanzas › Generar código</b> eliges a quién y si puede <b>ver y editar</b> o <b>solo ver</b>. Eliges también si el acceso es permanente o solo por 24 horas. Le das el código (se usa una vez); la otra persona lo pone en <b>Tengo un código</b> y le aparece arriba una pestaña con tu nombre, junto a "Yo" y "Casa". Lo que cambie en tus finanzas queda en tu historial, sin avisos molestos. Puedes cambiar el permiso o dejar de compartir cuando quieras.</p></div>
@@ -1960,12 +2000,165 @@ function freqList(n=6){
   return [...m.values()].filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,n).map(x=>({note:x.last.note.trim(),amount:x.last.amount,cat:x.last.cat,sub:x.last.sub||'',acc:x.last.acc||''}));
 }
 // Racha: días seguidos con algo anotado
+function loggedDays(){ const days=new Set(); for(const t of S.tx){ if(t.type==='sob'||t.type==='pk'||t.start) continue; if(t.date&&t.date<=todayStr()) days.add(t.date); } return days; }
 function streak(){
-  const days=new Set(); for(const t of S.tx){ if(t.type==='sob'||t.type==='pk'||t.start) continue; if(t.date) days.add(t.date); }
+  const days=loggedDays(); for(const f of ((S.settings.pig||{}).frozen||[])) days.add(f);
   let d=todayStr(), n=0; if(!days.has(d)) d=addDays(d,-1);
   while(days.has(d)){ n++; d=addDays(d,-1); } return {n, today:days.has(todayStr())};
 }
+/* ---------- LA MASCOTA (cerdito) ----------
+   Lo que dicen los estudios y cómo se aplica aquí:
+   · Efecto avestruz: la gente evita mirar sus cuentas cuando teme malas noticias. Por eso el cerdito NUNCA reacciona
+     a cuánto gastaste, solo a que anotaste: anotar un gasto grande también lo alimenta.
+   · Aversión a la pérdida (rachas) + escudo: perder la racha duele y hace abandonar; el escudo cubre un día sin anotar.
+   · Progreso regalado (Nunes y Drèze, 2006): se empieza con 10 monedas y un moño gratis, y se muestra cuánto falta.
+   · Sin culpa (como Finch): el cerdito nunca se muere ni se encoge; si no anotas, solo te extraña. */
+const PIG_ITEMS=[
+  {id:'bow',slot:'head',name:'Moño rosado',p:0,e:'🎀'},
+  {id:'flower',slot:'head',name:'Florecita',p:10,e:'🌸'},
+  {id:'beanie',slot:'head',name:'Gorrito de lana',p:15,e:'🧶'},
+  {id:'party',slot:'head',name:'Gorro de fiesta',p:25,e:'🥳'},
+  {id:'cap',slot:'head',name:'Gorra',p:30,e:'🧢'},
+  {id:'santa',slot:'head',name:'Gorro navideño',p:35,e:'🎅'},
+  {id:'bunny',slot:'head',name:'Orejas de conejo',p:45,e:'🐰'},
+  {id:'tophat',slot:'head',name:'Sombrero de copa',p:80,e:'🎩'},
+  {id:'viking',slot:'head',name:'Casco vikingo',p:120,e:'⚔️'},
+  {id:'crown',slot:'head',name:'Corona',p:200,e:'👑'},
+  {id:'mustache',slot:'face',name:'Bigote elegante',p:15,e:'🥸'},
+  {id:'roundg',slot:'face',name:'Gafas redondas',p:20,e:'👓'},
+  {id:'sung',slot:'face',name:'Gafas de sol',p:25,e:'🕶️'},
+  {id:'monocle',slot:'face',name:'Monóculo',p:60,e:'🧐'},
+  {id:'bowtie',slot:'neck',name:'Corbatín',p:20,e:'🎗️'},
+  {id:'scarf',slot:'neck',name:'Bufanda',p:40,e:'🧣'},
+  {id:'pearls',slot:'neck',name:'Collar de perlas',p:90,e:'📿'},
+  {id:'backpack',slot:'back',name:'Mochilita',p:50,e:'🎒'},
+  {id:'cape',slot:'back',name:'Capa de superhéroe',p:100,e:'🦸'},
+  {id:'wings',slot:'back',name:'Alitas de ángel',p:150,e:'👼'},
+  {id:'aura',slot:'aura',name:'Brillo dorado',p:300,e:'✨'}
+];
+const SHIELD_PRICE=10, SHIELD_MAX=2;
+const pigOn = () => !MY && S.settings.pigOn!==false;
+function pigState(){ const p=S.settings.pig||(S.settings.pig={name:'Chanchito',owned:['bow'],worn:{head:'bow'},shields:0,shieldsBought:0,frozen:[]}); p.owned=p.owned||['bow']; p.worn=p.worn||{}; p.frozen=p.frozen||[]; return p; }
+const strHash = s => { let h=0; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return Math.abs(h); };
+function pigEconomy(){
+  const p=pigState(), days=[...loggedDays()].sort(), fr=new Set(p.frozen), all=new Set([...days,...fr]);
+  let bonus=0, run=0, prev=null; for(const d of [...all].sort()){ run=(prev&&addDays(prev,1)===d)?run+1:1; if(run%7===0) bonus+=7; prev=d; }
+  const gifts=days.filter(d=>strHash(d+'🐷')%10===0).length*3;
+  const spent=p.owned.reduce((a,id)=>a+((PIG_ITEMS.find(x=>x.id===id)||{}).p||0),0)+(p.shieldsBought||0)*SHIELD_PRICE;
+  const earned=10+days.length+bonus+gifts;
+  return {coins:Math.max(0,earned-spent), earned, days:days.length, bonus, gifts};
+}
+function pigStage(n){ return n>=100?{k:4,name:'Chanchito poderoso',next:null,s:1.08}:n>=30?{k:3,name:'Chancho grande',next:100,s:1.04}:n>=7?{k:2,name:'Cerdito',next:30,s:.98}:{k:1,name:'Cerdito bebé',next:7,s:.9}; }
+function pigMood(){
+  const t=todayStr(), days=loggedDays(), zero=S.tx.some(x=>x.type==='zero'&&x.date===t);
+  if(days.has(t)) return zero?{m:'happy',txt:'¡Hoy no gastaste nada! Estoy feliz 🥰'}:{m:'happy',txt:['¡Ñam! Gracias por anotar 😋','¡Me encanta cuando anotas! 💕','Barriguita llena, cuentas claras 🐷'][strHash(t)%3]};
+  const fr=(S.settings.pig||{}).frozen||[]; const last=[...days,...fr].sort().pop(); const gap=last?daysBetween(last,t):99;
+  if(gap<=2) return {m:'hungry',txt:'Tengo hambre… ¿anotamos lo de hoy? 🍎'};
+  if(gap<=5) return {m:'sad',txt:'Te extraño 🥺 Con un gasto o un "no gasté" me alegras'};
+  return {m:'sad',txt:'¡Volviste! Te estaba esperando 🐷 Anota algo y seguimos'};
+}
+// Dibujo del cerdito (SVG). wear = {head,face,neck,back,aura}
+function pigSVG(o={}){
+  const mood=o.mood||'normal', w=o.wear||{}, st=o.stage||2, sc=pigStage([0,0,7,30,100][st]||7).s;
+  const has=sl=>w[sl];
+  const eyes=mood==='happy'?`<path d="M74 90 q8 -10 16 0" stroke="#3a1a26" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M110 90 q8 -10 16 0" stroke="#3a1a26" stroke-width="5" fill="none" stroke-linecap="round"/>`
+    :mood==='sad'?`<g><ellipse cx="82" cy="91" rx="6" ry="7" fill="#3a1a26"/><ellipse cx="118" cy="91" rx="6" ry="7" fill="#3a1a26"/><path d="M72 80 l14 4 M128 80 l-14 4" stroke="#3a1a26" stroke-width="3" stroke-linecap="round"/><path d="M80 100 q-3 8 1 12 q4 -4 -1 -12z" fill="#7cc7ff"/></g>`
+    :`<g class="blink"><ellipse cx="82" cy="89" rx="6.5" ry="8" fill="#3a1a26"/><ellipse cx="118" cy="89" rx="6.5" ry="8" fill="#3a1a26"/><circle cx="84.5" cy="86" r="2.3" fill="#fff"/><circle cx="120.5" cy="86" r="2.3" fill="#fff"/></g>`;
+  const mouth=mood==='happy'?`<path d="M90 125 q10 10 20 0" stroke="#b54a6a" stroke-width="3.5" fill="#ff7a9c" stroke-linecap="round"/>`:mood==='sad'?`<path d="M91 129 q9 -7 18 0" stroke="#b54a6a" stroke-width="3.5" fill="none" stroke-linecap="round"/>`:mood==='hungry'?`<ellipse cx="100" cy="127" rx="5" ry="6" fill="#b54a6a"/>`:`<path d="M93 125 q7 5 14 0" stroke="#b54a6a" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  const I={
+    bow:`<g transform="translate(130 50) rotate(15)"><path d="M0 0 L-18 -12 Q-22 0 -18 12 Z" fill="#ff4d8d"/><path d="M0 0 L18 -12 Q22 0 18 12 Z" fill="#ff4d8d"/><circle r="6" fill="#ff2e78"/></g>`,
+    flower:`<g transform="translate(132 50)">${[0,72,144,216,288].map(a=>`<ellipse rx="7" ry="11" transform="rotate(${a}) translate(0 -9)" fill="#ffd1e8"/>`).join('')}<circle r="6" fill="#ffcf3d"/></g>`,
+    beanie:`<path d="M52 66 Q100 -6 148 66 Z" fill="#5aa9ff"/><rect x="50" y="58" width="100" height="15" rx="7" fill="#3d8be6"/><circle cx="100" cy="18" r="11" fill="#fff"/><path d="M70 40 v18 M85 30 v28 M100 27 v31 M115 30 v28 M130 40 v18" stroke="#3d8be6" stroke-width="3"/>`,
+    party:`<path d="M80 52 L100 0 L120 52 Z" fill="#a66bff"/><path d="M86 38 L114 38 M92 22 L108 22" stroke="#ffd23d" stroke-width="5"/><circle cx="100" cy="0" r="7" fill="#ff5fa2"/>`,
+    cap:`<path d="M56 62 Q100 6 144 62 Z" fill="#ef4444"/><path d="M56 62 Q40 60 30 70 Q60 74 86 64" fill="#c81e1e"/><circle cx="100" cy="24" r="5" fill="#fff"/><path d="M78 54 q22 -26 44 0" stroke="#ffffff66" stroke-width="3" fill="none"/>`,
+    santa:`<path d="M54 64 Q90 0 150 30 Q140 50 146 64 Z" fill="#e53935"/><rect x="50" y="56" width="100" height="16" rx="8" fill="#fff"/><circle cx="152" cy="32" r="10" fill="#fff"/>`,
+    bunny:`<g><ellipse cx="80" cy="18" rx="12" ry="30" fill="#fff" transform="rotate(-12 80 40)"/><ellipse cx="80" cy="20" rx="6" ry="22" fill="#ffc2d3" transform="rotate(-12 80 40)"/><ellipse cx="120" cy="18" rx="12" ry="30" fill="#fff" transform="rotate(12 120 40)"/><ellipse cx="120" cy="20" rx="6" ry="22" fill="#ffc2d3" transform="rotate(12 120 40)"/></g>`,
+    tophat:`<rect x="74" y="2" width="52" height="46" rx="5" fill="#222"/><rect x="74" y="34" width="52" height="9" fill="#d6336c"/><ellipse cx="100" cy="48" rx="40" ry="8" fill="#111"/>`,
+    viking:`<path d="M56 62 Q100 4 144 62 Z" fill="#9aa5b1"/><rect x="54" y="56" width="92" height="12" rx="6" fill="#6b7580"/><path d="M58 50 Q30 40 32 10 Q46 34 66 40Z" fill="#fff6dc"/><path d="M142 50 Q170 40 168 10 Q154 34 134 40Z" fill="#fff6dc"/><circle cx="100" cy="62" r="5" fill="#ffd23d"/>`,
+    crown:`<path d="M64 52 L64 18 L82 36 L100 10 L118 36 L136 18 L136 52 Z" fill="#ffc82e" stroke="#e0a400" stroke-width="3"/><circle cx="100" cy="40" r="6" fill="#ff4d6d"/><circle cx="78" cy="44" r="4" fill="#4dabf7"/><circle cx="122" cy="44" r="4" fill="#51cf66"/>`,
+    mustache:`<path d="M100 118 q-10 -6 -22 2 q-10 6 -18 -4 q4 14 20 10 q12 -2 20 -6 q8 4 20 6 q16 4 20 -10 q-8 10 -18 4 q-12 -8 -22 -2z" fill="#6b3e26"/>`,
+    roundg:`<circle cx="82" cy="89" r="14" fill="#ffffff33" stroke="#4a3328" stroke-width="3.5"/><circle cx="118" cy="89" r="14" fill="#ffffff33" stroke="#4a3328" stroke-width="3.5"/><path d="M96 88 q4 -4 8 0" stroke="#4a3328" stroke-width="3.5" fill="none"/>`,
+    sung:`<rect x="64" y="79" width="34" height="20" rx="9" fill="#1b1b2b"/><rect x="102" y="79" width="34" height="20" rx="9" fill="#1b1b2b"/><path d="M98 85 h4" stroke="#1b1b2b" stroke-width="4"/><path d="M70 84 l8 -3" stroke="#ffffff88" stroke-width="3" stroke-linecap="round"/><path d="M108 84 l8 -3" stroke="#ffffff88" stroke-width="3" stroke-linecap="round"/>`,
+    monocle:`<circle cx="118" cy="89" r="14" fill="#ffffff2a" stroke="#e0a400" stroke-width="3.5"/><path d="M131 96 q8 20 -2 40" stroke="#e0a400" stroke-width="2" fill="none"/>`,
+    bowtie:`<g transform="translate(100 140)"><path d="M0 0 L-20 -11 L-20 11 Z" fill="#7c3aed"/><path d="M0 0 L20 -11 L20 11 Z" fill="#7c3aed"/><circle r="5.5" fill="#5b21b6"/></g>`,
+    scarf:`<path d="M58 132 Q100 150 142 132 L142 146 Q100 164 58 146 Z" fill="#e63946"/><path d="M70 136 v14 M86 140 v15 M102 142 v15 M118 140 v15 M132 136 v13" stroke="#fff" stroke-width="4"/><path d="M118 146 l8 34 l14 -3 l-6 -32z" fill="#e63946"/>`,
+    pearls:`${[60,72,84,96,108,120,132,144].map((x,i)=>`<circle cx="${x-2}" cy="${136+Math.sin(i/7*Math.PI)*10}" r="5" fill="#fffaf0" stroke="#e6dcc8"/>`).join('')}`,
+    backpack:`<rect x="138" y="118" width="34" height="44" rx="10" fill="#ffc82e" stroke="#e0a400" stroke-width="3"/><rect x="144" y="138" width="22" height="14" rx="4" fill="#ffb000"/>`,
+    cape:`<path d="M62 128 Q30 170 44 200 Q100 186 156 200 Q170 170 138 128 Z" fill="#e63946"/><path d="M62 128 Q100 140 138 128" stroke="#b5172a" stroke-width="5" fill="none"/>`,
+    wings:`<g fill="#fff" stroke="#e6e6f0" stroke-width="2"><path d="M54 140 Q10 110 14 150 Q16 172 54 164 Z"/><path d="M146 140 Q190 110 186 150 Q184 172 146 164 Z"/><path d="M26 140 q10 4 22 6 M24 154 q12 2 24 2" stroke="#dcdcea" fill="none"/></g>`,
+    aura:`<circle cx="100" cy="118" r="98" fill="url(#gl)"/>${[[20,40],[178,52],[30,170],[176,160],[100,8]].map(([x,y])=>`<path d="M${x} ${y-8} L${x+2.5} ${y-2.5} L${x+8} ${y} L${x+2.5} ${y+2.5} L${x} ${y+8} L${x-2.5} ${y+2.5} L${x-8} ${y} L${x-2.5} ${y-2.5}Z" fill="#ffd23d"/>`).join('')}`
+  };
+  const g=id=>id&&I[id]?I[id]:'';
+  const power=st>=4||has('aura')==='aura';
+  return `<svg class="pigsvg ${mood}" viewBox="${o.vb||'0 0 200 210'}" aria-label="Cerdito"><defs><radialGradient id="gl"><stop offset="0" stop-color="#ffe680" stop-opacity=".9"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pk" cx=".4" cy=".35"><stop offset="0" stop-color="#ffd3df"/><stop offset="1" stop-color="#ff9fba"/></radialGradient></defs>
+    ${power&&has('aura')!=='aura'?I.aura:''}${g(has('aura'))}
+    <g transform="translate(100 105) scale(${sc}) translate(-100 -105)"><g class="bob">
+    ${g(has('back'))}
+    <path class="tail" d="M150 150 q16 -6 12 -18 q-4 -10 -12 -2 q-6 8 6 10" stroke="#ff8fab" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="100" cy="150" rx="54" ry="42" fill="url(#pk)"/>
+    <ellipse cx="100" cy="158" rx="30" ry="22" fill="#ffe3ea" opacity=".8"/>
+    <rect x="64" y="176" width="16" height="24" rx="8" fill="#ff9fba"/><rect x="120" y="176" width="16" height="24" rx="8" fill="#ff9fba"/>
+    <rect x="66" y="194" width="12" height="7" rx="3.5" fill="#d9607e"/><rect x="122" y="194" width="12" height="7" rx="3.5" fill="#d9607e"/>
+    ${g(has('neck'))}
+    <path d="M56 70 Q46 30 76 44 Z" fill="#ff8fab"/><path d="M144 70 Q154 30 124 44 Z" fill="#ff8fab"/><path d="M60 62 Q56 42 72 48 Z" fill="#ffc2d3"/><path d="M140 62 Q144 42 128 48 Z" fill="#ffc2d3"/>
+    <circle cx="100" cy="96" r="50" fill="url(#pk)"/>
+    <ellipse cx="68" cy="108" rx="9" ry="5.5" fill="#ff7096" opacity=".45"/><ellipse cx="132" cy="108" rx="9" ry="5.5" fill="#ff7096" opacity=".45"/>
+    ${eyes}
+    <ellipse cx="100" cy="110" rx="19" ry="13" fill="#ff9fb8" stroke="#ff7f9f" stroke-width="2"/><ellipse cx="93" cy="110" rx="3.2" ry="4.5" fill="#c4466a"/><ellipse cx="107" cy="110" rx="3.2" ry="4.5" fill="#c4466a"/>
+    ${mouth}${g(has('face'))}${g(has('head'))}
+    </g></g></svg>`;
+}
+function pigWidget(){
+  if(!pigOn()) return '';
+  const p=pigState(), m=pigMood(), k=streak(), e=pigEconomy(), st=pigStage(e.days), t=todayStr(), feed=m.m==='happy'&&p.fedAnim!==t;
+  if(feed){ p.fedAnim=t; setTimeout(()=>{ try{ save(); }catch(x){} },50); }
+  return `<div class="pigw" data-a="pigPet"><div class="pv">${pigSVG({mood:m.m,wear:p.worn,stage:st.k})}${feed?`<span class="food">🍎</span>`:''}</div>
+    <div class="txt"><div class="nm">${esc(p.name||'Chanchito')}</div><div class="md">${m.txt}</div>
+      <div class="row3"><span class="pill2">${k.n?'🔥 '+k.n+' día'+(k.n>1?'s':''):'🔥 0'}</span><span class="pill2">🪙 ${e.coins}</span>${p.shields?`<span class="pill2">🛡️ ${p.shields}</span>`:''}<span class="pill2" data-a="go" data-t="chancho">🛍️ Tienda ›</span></div></div>
+    ${feed?`<span class="coinpop">+1 🪙</span>`:''}</div>`;
+}
+// Escudo: si ayer no anotaste y tienes escudos, cuida la racha solo
+function pigShieldCheck(){
+  if(!pigOn()) return; const p=pigState(), t=todayStr(); if(p.shChk===t) return; p.shChk=t;
+  if(p.shields>0){ const days=loggedDays(), fr=new Set(p.frozen), ok=d=>days.has(d)||fr.has(d); let used=0;
+    // Huecos de 1 o 2 días justo antes de hoy, con racha viva antes del hueco
+    for(const gap of [1,2]){ const miss=[...Array(gap)].map((_,i)=>addDays(t,-(i+1)));
+      if(miss.every(d=>!ok(d)) && ok(addDays(t,-(gap+1))) && p.shields>=gap){ miss.forEach(d=>p.frozen.push(d)); p.shields-=gap; used=gap; break; } }
+    p.frozen=p.frozen.filter(d=>d>=addDays(t,-400));
+    if(used) setTimeout(()=>toast('🛡️ '+(p.name||'Tu cerdito')+' usó '+(used>1?used+' escudos':'un escudo')+' y salvó tu racha'),600); }
+  save();
+}
+function vChancho(){
+  const p=pigState(), m=pigMood(), e=pigEconomy(), st=pigStage(e.days), k=streak(), tab=ui.pigTab||'shop', prev=ui.pigTry;
+  const wear=Object.assign({},p.worn); if(prev){ const it=PIG_ITEMS.find(x=>x.id===prev); if(it) wear[it.slot]=it.id; }
+  const slots=[['all','Todo'],['head','Cabeza'],['face','Cara'],['neck','Cuello'],['back','Espalda'],['aura','Brillo']], f=ui.pigSlot||'all';
+  const items=PIG_ITEMS.filter(x=>f==='all'||x.slot===f);
+  const nextItem=PIG_ITEMS.filter(x=>!p.owned.includes(x.id)&&x.p>e.coins).sort((a,b)=>a.p-b.p)[0];
+  let h=`<div class="pigroom"><div class="floor"></div>
+    <div style="display:flex;justify-content:space-between;position:relative;z-index:1"><span class="pill2" style="font-weight:900;padding:6px 12px;border-radius:99px;background:#ffffffaa;color:#5a2338">🪙 ${e.coins}</span><span class="pill2" style="font-weight:900;padding:6px 12px;border-radius:99px;background:#ffffffaa;color:#5a2338">🔥 ${k.n} · 🛡️ ${p.shields||0}</span></div>
+    <div style="width:220px;height:230px;margin:0 auto;position:relative" data-a="pigPet">${pigSVG({mood:prev?'happy':m.m,wear,stage:st.k})}</div>
+    <div style="position:relative;z-index:1"><div style="font-size:1.4rem;font-weight:900;letter-spacing:-.02em" data-a="pigName">${esc(p.name||'Chanchito')} ✏️</div>
+    <div class="xs" style="opacity:.85">${st.name} · ${e.days} día${e.days===1?'':'s'} anotados${st.next?' · crece a los '+st.next:''}</div>
+    ${st.next?`<div class="bar" style="height:8px;margin:8px auto 0;max-width:240px;background:#ffffff66"><i style="width:${Math.min(100,e.days/st.next*100)}%;background:#ff5f8f"></i></div>`:''}
+    <div class="sm" style="margin-top:8px">${m.txt}</div></div></div>`;
+  if(prev){ const it=PIG_ITEMS.find(x=>x.id===prev), own=p.owned.includes(prev);
+    h+=`<div class="card" style="margin-top:12px;text-align:center"><b>${it.e} ${it.name}</b><div class="xs mut">${own?'Ya es tuyo':'Cuesta '+it.p+' 🪙'+(e.coins<it.p?' · te faltan '+(it.p-e.coins):'')}</div>
+      <div class="grid2" style="margin-top:10px">${own?`<button class="btn sm" data-a="pigWear" data-id="${it.id}">${p.worn[it.slot]===it.id?'Quitárselo':'Ponérselo'}</button>`:`<button class="btn sm" data-a="pigBuy" data-id="${it.id}" ${e.coins<it.p?'disabled style="opacity:.5"':''}>Comprar</button>`}<button class="btn ghost sm" data-a="pigTry" data-id="">Cerrar</button></div></div>`; }
+  h+=`<div class="card" style="margin-top:12px"><div class="between"><h3 style="margin:0">🛍️ Tienda</h3><span class="xs mut">${nextItem?'Siguiente: '+nextItem.e+' en '+(nextItem.p-e.coins)+' 🪙':'¡Puedes comprar algo!'}</span></div>
+    <div class="chips" style="margin:10px 0">${slots.map(([v,l])=>`<button class="chip ${f===v?'on':''}" data-a="pigSlot" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="shop">${items.map(it=>{ const own=p.owned.includes(it.id), worn=p.worn[it.slot]===it.id;
+      return `<button class="${own?'own':''} ${worn?'worn':''} ${!own&&e.coins<it.p?'lock':''}" data-a="pigTry" data-id="${it.id}"><div class="ic">${pigSVG({mood:'normal',wear:{[it.slot]:it.id},stage:2,vb:{head:'15 -12 170 150',face:'45 45 110 110',neck:'30 70 140 140'}[it.slot]})}</div>${it.name}<span class="pr">${worn?'✓ Puesto':own?'Tuyo':it.p?it.p+' 🪙':'Gratis'}</span></button>`; }).join('')}</div></div>
+  <div class="card pigshield"><div class="between" style="gap:10px"><div><b>🛡️ Escudo de racha</b><div class="xs mut">Si un día se te olvida anotar, el escudo cuida tu racha solo. Puedes tener ${SHIELD_MAX}.</div></div><button class="btn sm" data-a="pigShield" ${e.coins<SHIELD_PRICE||(p.shields||0)>=SHIELD_MAX?'disabled style="opacity:.5"':''}>${SHIELD_PRICE} 🪙</button></div></div>
+  <div class="card"><h3>🪙 Cómo ganar monedas</h3>
+    <div class="li"><span class="grow sm">📝 Cada día que anotas algo (o "No gasté nada")</span><b>+1</b></div>
+    <div class="li"><span class="grow sm">🔥 Cada semana completa de racha (7, 14, 21… días)</span><b>+7</b></div>
+    <div class="li"><span class="grow sm">🎁 Regalitos sorpresa algunos días</span><b>+3</b></div>
+    <p class="xs mut" style="margin-top:6px">Llevas ${e.earned} ganadas: ${e.days} por días, ${e.bonus} por semanas completas, ${e.gifts} de regalitos y 10 de bienvenida. ${esc(p.name||'Tu cerdito')} nunca se fija en cuánto gastas: solo en que anotes. Anotar un gasto grande también lo alimenta.</p></div>`;
+  return h;
+}
 function streakChip(){
+  if(pigOn()) return pigWidget();
   if(S.settings.weekly===false || MY) return '';
   const k=streak();
   return `<div style="margin:0 2px 10px;display:flex;justify-content:space-between;align-items:center">${k.n?`<span class="streak">🔥 ${k.n} día${k.n>1?'s':''} anotando</span>`:`<span class="streak off">🔥 Anota algo hoy y empieza tu racha</span>`}${!k.today?`<button class="link xs" data-a="zeroDay">🙌 Hoy no gasté nada</button>`:''}</div>`;
@@ -2030,9 +2223,10 @@ function celebrate(before,zero){
   const msg=zero?'🔥 Racha de '+k.n+' día'+(k.n===1?'':'s')+'. '+(zeroCount>=5?'¡Ya van '+zeroCount+' días sin gastar! Tu bolsillo te lo agradece.':'Un día sin gastos también suma. ¡Bien ahí!')
     :mile?'¡Racha de '+k.n+' días! Eso es disciplina de verdad.':k.n===1?'¡Empezaste tu racha! Vuelve mañana para que crezca.':['Así se hace: cada peso anotado es un peso que controlas.','¡Vas con toda! Mañana más.','Tu yo del futuro te lo agradece.','Anotar es el primer paso para ahorrar.'][k.n%4];
   const el=document.createElement('div'); el.className='rw'+(zero?' zero':'');
-  el.innerHTML=`<div class="ico">${zero?'🙌':mile?'🏆':'🔥'}</div><div class="num" id="rwN">${Math.max(0,k.n-1)}</div><div class="ttl">${zero?'¡Día sin gastos!':'día'+(k.n===1?'':'s')+' de racha'}</div>
+  const pg=pigOn()?pigState():null;
+  el.innerHTML=`<div class="ico">${pg?`<div style="width:170px;height:180px;margin:0 auto">${pigSVG({mood:'happy',wear:pg.worn,stage:pigStage(loggedDays().size).k})}</div>`:''}${!pg||mile?(zero?'🙌':mile?'🏆':'🔥'):''}</div><div class="num" id="rwN">${Math.max(0,k.n-1)}</div><div class="ttl">${zero?'¡Día sin gastos!':'día'+(k.n===1?'':'s')+' de racha'}</div>
     <div class="days">${L.map((d,i)=>{ const ds=addDays(ws,i), on=days.has(ds); return `<div><i class="${on?'on':''}" style="animation-delay:${.25+i*.07}s">${on?(S.tx.some(x=>x.date===ds&&x.type==='zero')&&!S.tx.some(x=>x.date===ds&&x.type!=='zero'&&x.type!=='sob'&&x.type!=='pk')?'🙌':'✓'):''}</i>${d}</div>`; }).join('')}</div>
-    <div class="sub">${msg}</div>${mile?`<span class="xp">⭐ ¡Logro desbloqueado: ${k.n} días!</span>`:''}<button class="go">¡Genial!</button>`;
+    <div class="sub">${msg}</div>${mile?`<span class="xp">⭐ ¡Logro desbloqueado: ${k.n} días!</span>`:''}${pg?`<span class="xp">+1 🪙${k.n%7===0&&!zero?' · +7 🪙 ¡semana completa!':''}</span>`:''}<button class="go">¡Genial!</button>`;
   document.body.appendChild(el);
   const close=()=>{ el.style.transition='opacity .25s'; el.style.opacity='0'; setTimeout(()=>el.remove(),260); };
   el.onclick=close; setTimeout(close,5000); setTimeout(()=>{ const n=document.getElementById('rwN'); if(n) n.textContent=k.n; n&&n.animate&&n.animate([{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:450,easing:'cubic-bezier(.3,1.6,.5,1)'}); },650);
@@ -2433,6 +2627,17 @@ const A = {
   mgUse:d=>{ const dd=Spaces.data(ui.space), g=dd.items.find(x=>x.id===d.id); if(!g) return; openSpAdd({kind:'g',paidBy:'goal:'+g.id,amount:goalStats(dd,g).bal,note:'Usamos la meta '+g.name}); },
   quick:()=>openQuick(),
   zeroDay:()=>zeroToday(),
+  pigPet:(d,el,e)=>{ if(e&&e.target.closest('[data-a="go"]')) return; const box=(el.querySelector('.pv')||el); const r=box.getBoundingClientRect(); const ph=['¡Hihi! 🐷','Oink oink 💕','¡Me haces cosquillas!','¿Anotamos algo? 🍎','Te quiero 💖','¡Ahorremos juntos!'];
+    for(let i=0;i<3;i++){ const hrt=document.createElement('span'); hrt.className='heart'; hrt.textContent=['💖','💕','✨'][i]; hrt.style.left=(r.left+r.width/2-14+(i-1)*18)+'px'; hrt.style.top=(r.top+r.height*.25+scrollY)+'px'; hrt.style.position='absolute'; hrt.style.animationDelay=(i*.12)+'s'; document.body.appendChild(hrt); setTimeout(()=>hrt.remove(),1600); }
+    try{ navigator.vibrate&&navigator.vibrate(15); }catch(x){} if(el.classList.contains('pigw')) toast(ph[Math.floor(Math.random()*ph.length)]); },
+  pigTry:d=>{ ui.pigTry=d.id||null; render(); if(d.id) scrollTo({top:0,behavior:'smooth'}); },
+  pigSlot:d=>{ ui.pigSlot=d.v; render(); },
+  pigBuy:d=>{ const p=pigState(), it=PIG_ITEMS.find(x=>x.id===d.id), e=pigEconomy(); if(!it||p.owned.includes(it.id)) return; if(e.coins<it.p){ toast('Te faltan '+(it.p-e.coins)+' 🪙'); return; }
+    p.owned=p.owned.concat([it.id]); p.worn=Object.assign({},p.worn,{[it.slot]:it.id}); save(); render(); confetti(); toast('🎉 ¡'+(p.name||'Tu cerdito')+' estrena '+it.name.toLowerCase()+'!'); },
+  pigWear:d=>{ const p=pigState(), it=PIG_ITEMS.find(x=>x.id===d.id); if(!it||!p.owned.includes(it.id)) return; const w=Object.assign({},p.worn); if(w[it.slot]===it.id) delete w[it.slot]; else w[it.slot]=it.id; p.worn=w; save(); render(); },
+  pigShield:()=>{ const p=pigState(), e=pigEconomy(); if(e.coins<SHIELD_PRICE||(p.shields||0)>=SHIELD_MAX) return; p.shields=(p.shields||0)+1; p.shieldsBought=(p.shieldsBought||0)+1; save(); render(); toast('🛡️ Escudo listo: si un día se te olvida, cuida tu racha'); },
+  pigName:()=>{ const p=pigState(); ask({title:'¿Cómo se llama tu cerdito?', text:'Ponle el nombre que quieras.', value:p.name||'Chanchito', ok:'Guardar'}, ()=>{ const v=($('#pIn').value||'').trim().slice(0,18); if(v){ p.name=v; save(); } closeModal(); render(); }); },
+  pigTog:()=>{ S.settings.pigOn=S.settings.pigOn===false; save(); render(); },
   celebTog:()=>{ S.settings.celebrate=S.settings.celebrate===false; save(); render(); if(S.settings.celebrate!==false){ const b=streak().n; celebrate(b-1,false); } },
   qkKey:d=>{ const f=ui.modal.data; let v=f.amt||''; if(d.k==='⌫') v=v.slice(0,-1); else if(v.length<10) v=(v+d.k).replace(/^0+/,''); f.amt=v; renderModal(); },
   qkType:d=>{ ui.modal.data.type=d.v; renderModal(); },
