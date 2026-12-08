@@ -132,6 +132,31 @@ svg text{fill:var(--mut);font-size:9px}
 .qa button{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:9px 2px;cursor:pointer;font-size:.72rem;line-height:1.15;color:var(--tx)}
 .qa button span{display:block;font-size:1.25rem;margin-bottom:3px}
 .qa.q3{grid-template-columns:repeat(3,1fr)}
+/* Anotar rápido */
+.qk-amt{font-size:2.9rem;font-weight:900;letter-spacing:-.04em;text-align:center;margin:6px 0 2px;min-height:3.4rem}
+.qk-amt.empty{color:var(--mut)}
+.qk-cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.qk-cats button{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:18px;padding:10px 4px;font-weight:700;font-size:.78rem;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;min-height:74px;justify-content:center}
+.qk-cats button i{font-style:normal;font-size:1.7rem;line-height:1}
+.qk-cats button:active{transform:scale(.95)}
+.qk-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.qk-pad button{height:54px;border-radius:16px;border:0;background:var(--card2);color:var(--tx);font-size:1.45rem;font-weight:800;cursor:pointer}
+.qk-pad button:active{background:var(--line)}
+.qk-freq{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.qk-freq::-webkit-scrollbar{display:none}
+.qk-freq button{flex:none;border:1px solid var(--acc);background:transparent;color:var(--tx);border-radius:99px;padding:8px 12px;font-weight:700;font-size:.82rem;cursor:pointer;white-space:nowrap}
+.streak{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:linear-gradient(90deg,#ff7a18,#ffb347);color:#1a1000;font-weight:900;font-size:.82rem;box-shadow:0 4px 14px #ff7a1855}
+.streak.off{background:var(--card2);color:var(--mut);box-shadow:none;font-weight:700}
+.wk{border-radius:26px;padding:22px 18px;color:#fff;background:radial-gradient(120% 80% at 100% 0%,#ff5f6d 0%,#0000 55%),radial-gradient(100% 70% at 0% 100%,#4facfe 0%,#0000 60%),linear-gradient(160deg,#5b2ad1,#1d1b4b);position:relative;overflow:hidden}
+.wk .lbl{font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;font-weight:900;opacity:.85}
+.wk .huge{font-size:3rem;font-weight:900;letter-spacing:-.05em;line-height:1;margin:4px 0}
+.wk .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.wk .row2 div{background:#ffffff1f;border:1px solid #ffffff22;border-radius:16px;padding:10px}
+.wk .row2 span{display:block;font-size:.68rem;opacity:.8;font-weight:700}
+.wk .row2 b{font-size:1.05rem;font-weight:900}
+.wk .catbar{display:flex;align-items:center;gap:8px;margin:7px 0;font-weight:700;font-size:.86rem}
+.wk .catbar .mb{flex:1;height:9px;background:#ffffff26;border-radius:99px;overflow:hidden}
+.wk .catbar .mb i{display:block;height:100%;background:#fff;border-radius:99px;animation:grow 1.1s cubic-bezier(.2,.9,.2,1) both}
 /* Metas de la casa: cartas que se deslizan y se voltean (estilo "resumen del año", reimaginado) */
 .mgrow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 8% 16px;margin:0 -16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .mgrow::-webkit-scrollbar{display:none}
@@ -215,7 +240,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.16.0';
+const APP_VERSION = '8.17.0';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -1474,7 +1499,7 @@ function monthNav(){
 /* ---------- INICIO ---------- */
 function vInicio(){
   const ym=ui.month, st=stats(ym), m=st.m, t=todayStr(), isCur=ym===ymOf(t);
-  let h=(MY?'':loanReminders())+badDatesCard();
+  let h=streakChip()+(MY?'':loanReminders())+badDatesCard()+weekCard();
   if(isQ()) h+=qTop(); else {
   if(!m.setup){
     const prev=addMonth(ym,-1), pm=S.months[prev];
@@ -1503,6 +1528,8 @@ function vInicio(){
       <p class="sm" style="margin-top:10px">${dif>0?`⚠️ Vas <b>${fmt(dif)}</b> por encima del ritmo ideal del mes.`:`👍 Vas <b>${fmt(-dif)}</b> por debajo del ritmo ideal. ¡Bien!`}</p></div>`;
   }
   }
+  h+=cuadreCard();
+  { const F=freqList(5); if(F.length&&!MY) h+=`<div class="card"><div class="between"><b class="sm">⚡ Tus gastos de siempre</b><span class="xs mut">un toque y queda anotado</span></div><div class="qk-freq" style="margin-top:8px">${F.map((f,i)=>`<button data-a="freqTap" data-i="${i}">${subEmoji(f.cat,f.sub)} ${esc(f.note)} ${fmt(f.amount)}</button>`).join('')}</div></div>`; }
   h+=creditAlerts();
   h+=accSection();
   // pagos fijos próximos / pendientes
@@ -1511,6 +1538,10 @@ function vInicio(){
     const pend=m.fixed.filter(f=>!f.paid && f.day && f.day-d<=3).sort((a,b)=>a.day-b.day);
     if(pend.length) h+=`<div class="card warn"><h3>📅 Pagos fijos cerca</h3>${pend.map(f=>`<div class="li"><div class="grow"><b>${esc(f.name)}</b><div class="xs mut">${f.day<d?'Venció el día '+f.day:f.day===d?'Vence hoy':'Vence el día '+f.day}</div></div><span class="amt">${fmt(f.amount)}</span><button class="btn sm" data-a="paid" data-id="${f.id}">Pagado</button></div>`).join('')}</div>`;
   }
+  if(isSimple()){ // modo sencillo: sin pilares ni análisis, solo lo último
+    const last=st.tx.filter(t=>!(t.type==='sob'&&!t.amount)).sort(sortTx).slice(0,5);
+    h+=`<div class="card"><div class="between"><h3>Últimos movimientos</h3>${st.tx.length?`<button class="link sm" data-a="go" data-t="movs">Ver todos</button>`:''}</div>${last.length?last.map(txRow).join(''):`<div class="empty"><i>📝</i>Toca <b>+</b> para anotar tu primer gasto.<br>Son 3 toques.</div>`}</div>`;
+    return h; }
   // deseos listos
   const ready=S.wishes.filter(w=>w.status==='wait' && daysBetween(w.created,t)>=(w.days||S.settings.wishDays));
   if(ready.length) h+=`<div class="card hi"><h3>⏳ Ya pasó la espera</h3><p class="sm">${ready.length===1?`Tu deseo <b>${esc(ready[0].name)}</b> está listo para decidir.`:`${ready.length} deseos están listos para decidir.`} ¿Todavía lo quieres?</p><button class="btn sm" data-a="go" data-t="deseos" style="margin-top:6px">Decidir ahora</button></div>`;
@@ -1608,6 +1639,9 @@ function donut(parts,total){
   return `<svg viewBox="0 0 170 170" width="170" height="170"><circle r="${R}" cx="85" cy="85" fill="none" stroke="var(--card2)" stroke-width="22"/>${segs}</svg>`;
 }
 function vResumen(){
+  if(isSimple() && !ui.fullRes) return weekView(ui.wkS||addDays(weekStart(todayStr()),-7)).replace(/data-a="weekNav"/g,'data-a="wkTab"')+`<button class="btn full ghost" data-a="fullRes" style="margin-top:12px">Ver el resumen completo del mes</button>`;
+  return vResumen2(); }
+function vResumen2(){
   const ym=ui.month, st=stats(ym), pv=stats(addMonth(ym,-1));
   if(!st.tx.length && !st.m.setup) return `<div class="card empty"><i>📊</i>Todavía no hay datos en ${monthName(ym)}.</div>`;
   let h=(isQ()?vQResumen():'')+`<div class="card"><h3>¿En qué se fue la plata?</h3><div class="donutw">${donut(CATS.map(c=>({v:st.byCat[c.id],color:c.color})),st.gastado)}
@@ -1676,16 +1710,23 @@ function vMas(){
       <div class="card menu">${it('cuentas','💳','Sus cuentas y tarjetas','Saldos y movimientos')}${it('mes','🗓️','Su plan del mes','Ingresos, fijos y presupuestos')}${it('metas','🎯','Sus metas','Huchas de ahorro')}${it('historial','📚','Su historial','Todos sus meses')}</div>
       <button class="btn full ghost" data-a="peerQuit" style="color:var(--bad);border-color:var(--bad)">Quitar ${esc(p.name||'')} de mi app</button>
       <p class="xs mut" style="text-align:center;margin-top:8px">Si lo quitas, necesitarás un código nuevo para volver a verlo.</p>`; }
-  const shs=myShares(), lg=shareLog().length;
-  return `<div class="card menu">
+  const shs=myShares(), lg=shareLog().length, simple=isSimple();
+  return `<div class="card"><b>🎛️ Modo de la app</b><div class="chips" style="margin-top:8px"><button class="chip ${simple?'on':''}" data-a="uiMode" data-v="simple">✨ Sencillo</button><button class="chip ${!simple?'on':''}" data-a="uiMode" data-v="detail">📊 Detallado</button></div>
+    <p class="xs mut" style="margin-top:6px">${simple?'Solo lo esencial: cuánto te queda, anotar rápido, racha y tu semana.':'Todo: pilares, presupuestos, análisis, reflexión y más.'}</p>
+    <div class="li" style="margin-top:6px"><span class="grow sm">📊 Racha y resumen semanal</span><button class="chip ${S.settings.weekly!==false?'on':''}" data-a="weeklyTog">${S.settings.weekly!==false?'Activado':'Apagado'}</button></div>
+    <div class="li"><span class="grow sm">⚡ El botón + abre el anotado rápido</span><button class="chip ${S.settings.quickAdd!==false?'on':''}" data-a="quickTog">${S.settings.quickAdd!==false?'Activado':'Apagado'}</button></div></div>
+    <div class="card menu">
+    ${S.settings.weekly!==false?`<button data-a="weekNow"><i>📊</i><div class="grow"><b>Tu semana</b><span class="xs mut">En qué se te fue la plata</span></div><span class="mut">›</span></button>`:''}
+    ${cuadreAccs().length?`<button data-a="cuadre"><i>🏦</i><div class="grow"><b>Cuadrar con el banco</b><span class="xs mut">Pon lo que tienes y te digo cuánto gastaste sin anotar</span></div><span class="mut">›</span></button>`:''}
+    </div><div class="card menu">
     ${it('cuentas','💳','Cuentas y tarjetas','Saldos, tarjetas de crédito y mover plata')}
     ${it('espacios','👥','Espacios compartidos','Plata de la casa en pareja o en grupo')}
     ${it('compartir','💞','Compartir mis finanzas','Códigos, permisos e historial'+(shs.length?' · '+shs.length+' persona'+(shs.length>1?'s':''):''))}
     ${it('mes','🗓️','Planear el mes','Ingresos, gastos fijos, ahorro y presupuestos')}
-    ${it('reflexion','📝','Reflexión del mes','Las 4 preguntas del Kakeibo y cierre del mes')}
+    ${simple?'':it('reflexion','📝','Reflexión del mes','Las 4 preguntas del Kakeibo y cierre del mes')}
     ${it('metas','🎯','Metas de ahorro','Huchas para lo que quieres lograr')}
-    ${it('deseos','⏳','Lista de deseos'+(w?` <span class="pill">${w}</span>`:''),'Espera antes de comprar y evita impulsos')}
-    ${it('historial','📚','Historial','Todos tus meses, uno al lado del otro')}
+    ${simple?'':it('deseos','⏳','Lista de deseos'+(w?` <span class="pill">${w}</span>`:''),'Espera antes de comprar y evita impulsos')}
+    ${simple?'':it('historial','📚','Historial','Todos tus meses, uno al lado del otro')}
     </div><div class="card menu">
     ${it('ajustes','⚙️','Ajustes y respaldo','Tema, PIN, subcategorías, copias de seguridad')}
     ${it('ayuda','💡','Cómo usar Mi Kakeibo','El método en 1 minuto')}
@@ -1864,6 +1905,7 @@ function vAyuda(){
   <div class="card"><h3>👛 Bolsillos</h3><p class="sm">Si en una cuenta separas plata para cosas distintas (la casa, la moto, el ahorro), entra a la cuenta y toca <b>Crear</b> en Bolsillos. Lo que no está en ningún bolsillo queda en la <b>cuenta principal</b>, como en Nu o Nequi: si pasas 17.000 a un bolsillo, la principal baja 17.000 y el bolsillo queda con 17.000; el total no cambia. Al anotar un gasto o un ingreso eliges de qué bolsillo sale o a cuál llega. Pasar plata entre bolsillos no es gasto ni paga 4×1000, y el saldo de la cuenta no cambia. Un bolsillo ligado a Casa se elige solo al anotar gastos de la casa, y "Usar lo de mis cuentas" en la quincena no cuenta lo guardado en bolsillos. Si borras un bolsillo, su plata vuelve a la cuenta principal.</p></div>
   <div class="card"><h3>🤝 Sacar prestado de la casa</h3><p class="sm">Si entre los dos acuerdan sacar plata del fondo para algo personal, en Casa toca <b>🤝 Sacar prestado</b>: pon cuánto, para qué y, si quieres, para cuándo lo repones. El fondo baja mientras se debe, los dos ven "Le deben a la casa" y en tu Inicio aparece un recordatorio hasta que lo repongas. Con <b>Reponer</b> lo devuelves todo o por partes. Sacarlo y reponerlo no cuenta como gasto ni como ingreso tuyo; lo que compres con esa plata sí lo anotas como gasto normal.</p></div>
   <div class="card"><h3>💸 Préstamos entre ustedes</h3><p class="sm">En Casa, <b>💸 Préstamo entre los dos</b> anota cuando uno le presta al otro: quién presta, a quién, para qué y para cuándo. Los dos ven quién le debe a quién, a cada uno le sale el recordatorio en Inicio y con <b>Pagar</b> / <b>Me pagó</b> se abona. No toca el fondo de la casa. Para llevar préstamos con otra persona (un amigo, un familiar), crea otro espacio compartido con esa persona, por ejemplo "Préstamos con Juan".</p></div>
+  <div class="card"><h3>⚡ Anotar en 3 toques</h3><p class="sm">Toca <b>+</b>, escribe el monto en el teclado y toca en qué fue (las categorías que más usas salen primero). Queda anotado con la fecha de hoy y tu cuenta principal. Lo que repites (como el pasaje) aparece en "De siempre": un toque y listo. Si se te pasó anotar, usa <b>🏦 Cuadrar con el banco</b>: pones lo que tienes y la app calcula lo que gastaste sin anotar. En Más puedes elegir el <b>modo sencillo</b> o el <b>detallado</b>, y prender o apagar la racha y el resumen semanal.</p></div>
   <div class="card"><h3>🎯 Metas de la casa</h3><p class="sm">En Casa, debajo del fondo, están las cartas de sus metas: con foto, nombre y barra de progreso. Deslízalas para pasar de una a otra y tócalas para voltearlas: atrás ven quién ha aportado, de dónde salió la plata, el ritmo por quincena y los últimos movimientos. Al aportar eligen si sale del fondo de la casa o de la plata de cada uno (incluso de un bolsillo). Al cumplirla, con "Usar la meta" anotan la compra pagada con esa plata.</p></div>
   <div class="card"><h3>💞 Ver las finanzas de tu pareja</h3><p class="sm">En <b>Más › Compartir mis finanzas › Generar código</b> eliges a quién y si puede <b>ver y editar</b> o <b>solo ver</b>. Eliges también si el acceso es permanente o solo por 24 horas. Le das el código (se usa una vez); la otra persona lo pone en <b>Tengo un código</b> y le aparece arriba una pestaña con tu nombre, junto a "Yo" y "Casa". Lo que cambie en tus finanzas queda en tu historial, sin avisos molestos. Puedes cambiar el permiso o dejar de compartir cuando quieras.</p></div>
   <div class="card"><h3>👥 Espacio compartido</h3><p class="sm">Uno crea el espacio en <b>Más › Espacios compartidos</b> y escribe el Gmail del otro. El otro toca <b>Unirme a uno</b> y elige el archivo. Arriba en Inicio cambian entre 👤 Personal y 🏠 Casa. Anoten los <b>aportes</b> al fondo y los <b>gastos</b>, diciendo si salieron del fondo o del bolsillo de alguien. Los cambios le llegan al otro en máximo un minuto con la app abierta.</p></div>
@@ -1876,6 +1918,86 @@ function shortcuts(){
   const map={};
   S.tx.filter(isOut).slice(-200).forEach(t=>{ const k=[t.cat,t.sub||'',t.note||'',t.amount].join('|'); map[k]=map[k]||{t,n:0}; map[k].n++; map[k].t=t; });
   return Object.values(map).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,6).map(x=>x.t);
+}
+/* ---------- ANOTAR FÁCIL, MODOS, RACHA Y RESUMEN SEMANAL ---------- */
+const isSimple = () => (S.settings.uiMode||'detail')==='simple';
+const SUB_EMOJI={Mercado:'🛒',Transporte:'🚌',Servicios:'💡',Salud:'💊',Arriendo:'🏠',Aseo:'🧴','Celular/Internet':'📱','Comida fuera':'🍔',Salidas:'🍻',Juegos:'🎮',Antojos:'🍫',Suscripciones:'📺',Cursos:'🎓',Libros:'📚',Cine:'🎬',Música:'🎵',Software:'💻',Imprevistos:'⚡',Regalos:'🎁',Reparaciones:'🔧',Ropa:'👕',Otros:'📦','Sin detallar':'🤷'};
+const subEmoji=(cat,sub)=>SUB_EMOJI[sub]||catById(cat).emoji;
+const isSpend = t => isOut(t) || t.type==='fix';
+// Las categorías que más usas (aprende de lo que anotas)
+function topCats(n=6){
+  const since=addDays(todayStr(),-120), c=new Map();
+  for(const t of S.tx){ if(!isOut(t)||t.date<since||!t.cat) continue; const k=t.cat+'|'+(t.sub||''); c.set(k,(c.get(k)||0)+1); }
+  const L=[...c.entries()].sort((a,b)=>b[1]-a[1]).map(([k])=>{ const [cat,sub]=k.split('|'); return {cat,sub}; }).filter(x=>x.sub!=='Sin detallar');
+  for(const d of [['sup','Mercado'],['sup','Transporte'],['oci','Comida fuera'],['sup','Servicios'],['oci','Antojos'],['ext','Otros'],['sup','Salud'],['oci','Salidas']]) if(!L.find(x=>x.cat===d[0]&&x.sub===d[1])) L.push({cat:d[0],sub:d[1]});
+  return L.slice(0,n);
+}
+// Gastos que se repiten (misma nota y monto): un toque y quedan anotados
+function freqList(n=6){
+  const since=addDays(todayStr(),-120), m=new Map();
+  for(const t of S.tx){ if(!isOut(t)||t.date<since||!t.note||!t.amount) continue; const k=t.note.trim().toLowerCase()+'|'+t.amount; const x=m.get(k)||{n:0}; x.n++; if(!x.last||(t.ts||0)>(x.last.ts||0)) x.last=t; m.set(k,x); }
+  return [...m.values()].filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,n).map(x=>({note:x.last.note.trim(),amount:x.last.amount,cat:x.last.cat,sub:x.last.sub||'',acc:x.last.acc||''}));
+}
+// Racha: días seguidos con algo anotado
+function streak(){
+  const days=new Set(); for(const t of S.tx){ if(t.type==='sob'||t.type==='pk'||t.start) continue; if(t.date) days.add(t.date); }
+  let d=todayStr(), n=0; if(!days.has(d)) d=addDays(d,-1);
+  while(days.has(d)){ n++; d=addDays(d,-1); } return {n, today:days.has(todayStr())};
+}
+function streakChip(){
+  if(S.settings.weekly===false || MY) return '';
+  const k=streak();
+  return `<div style="margin:0 2px 10px;display:flex;justify-content:space-between;align-items:center">${k.n?`<span class="streak">🔥 ${k.n} día${k.n>1?'s':''} anotando</span>`:`<span class="streak off">🔥 Anota algo hoy y empieza tu racha</span>`}${k.n&&!k.today?`<span class="xs mut">Anota hoy para no perderla</span>`:''}</div>`;
+}
+// Semanas de lunes a domingo
+function weekStart(ds){ const d=parseD(ds), w=(d.getDay()+6)%7; d.setDate(d.getDate()-w); return dstr(d); }
+function weekStats(start){
+  const end=addDays(start,6), G=S.tx.filter(t=>isSpend(t)&&t.date>=start&&t.date<=end), all=S.tx.filter(t=>t.date>=start&&t.date<=end&&!t.start&&t.type!=='sob'&&t.type!=='pk');
+  const total=sum(G)+sum(G,'gmf'), byCat={}, bySub={}, byDay={};
+  for(const t of G){ byCat[t.cat||'ext']=(byCat[t.cat||'ext']||0)+t.amount; const k=(t.cat||'ext')+'|'+(t.sub||catById(t.cat).name); bySub[k]=(bySub[k]||0)+t.amount; byDay[t.date]=(byDay[t.date]||0)+t.amount; }
+  const pS=addDays(start,-7), pG=S.tx.filter(t=>isSpend(t)&&t.date>=pS&&t.date<=addDays(pS,6)), prev=sum(pG)+sum(pG,'gmf');
+  const topSub=Object.entries(bySub).sort((a,b)=>b[1]-a[1])[0], topDay=Object.entries(byDay).sort((a,b)=>b[1]-a[1])[0];
+  const ing=sum(S.tx.filter(t=>(t.type==='in'||t.type==='pay')&&!t.start&&t.date>=start&&t.date<=end));
+  return {start,end,total,prev,byCat,topSub,topDay,count:all.length,ing,unnoted:sum(G.filter(t=>t.sub==='Sin detallar'))};
+}
+function weekCard(){
+  if(S.settings.weekly===false || MY) return '';
+  const t=todayStr(), cur=weekStart(t), last=addDays(cur,-7), dow=(parseD(t).getDay()+6)%7;
+  if(dow>3 || (S.settings.weekSeen||'')>=last) return '';
+  const w=weekStats(last); if(!w.count) return '';
+  return `<div class="wk" data-a="weekOpen" data-s="${last}" style="cursor:pointer;margin-bottom:14px;padding:18px"><div class="lbl">📊 Tu semana · ${shortD(w.start)} – ${shortD(w.end)}</div>
+    <div class="between" style="align-items:flex-end;margin-top:6px"><div><div class="huge" style="font-size:2.2rem">${fmt(w.total)}</div><div class="xs" style="opacity:.85">gastaste${w.topSub?' · lo que más: '+esc(w.topSub[0].split('|')[1]):''}</div></div><span class="btn sm" style="background:#fff;color:#111;border:0">Ver ›</span></div></div>`;
+}
+function weekView(start){
+  const w=weekStats(start), dif=w.prev?((w.total-w.prev)/w.prev*100):null, k=streak();
+  const cats=CATS.map(c=>[c,w.byCat[c.id]||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]), mx=Math.max(1,...cats.map(x=>x[1]));
+  const dayName=ds=>parseD(ds).toLocaleDateString('es-CO',{weekday:'long'});
+  return `<div class="wk">
+    <div class="lbl">📊 Tu semana · ${shortD(w.start)} – ${shortD(w.end)}</div>
+    <div style="margin-top:14px" class="lbl">Gastaste</div><div class="huge">${fmt(w.total)}</div>
+    ${dif===null?'':`<div class="sm" style="font-weight:800">${dif>0?'📈 '+Math.round(dif)+'% más':'📉 '+Math.round(-dif)+'% menos'} que la semana anterior (${fmt(w.prev)})</div>`}
+    ${w.topSub?`<div style="margin-top:16px" class="lbl">En esto se te fue la plata</div><div style="font-size:1.6rem;font-weight:900;letter-spacing:-.02em;margin-top:2px">${subEmoji(w.topSub[0].split('|')[0],w.topSub[0].split('|')[1])} ${esc(w.topSub[0].split('|')[1])} · ${fmt(w.topSub[1])}</div>`:''}
+    ${cats.length?`<div style="margin-top:14px">${cats.map(([c,v])=>`<div class="catbar"><span style="min-width:110px">${c.emoji} ${c.name}</span><div class="mb"><i style="width:${v/mx*100}%"></i></div><span>${fmt(v)}</span></div>`).join('')}</div>`:''}
+    <div class="row2"><div><span>Día que más gastaste</span><b>${w.topDay?dayName(w.topDay[0])+' · '+fmt(w.topDay[1]):'—'}</b></div><div><span>Anotaciones</span><b>${w.count}</b></div>
+      <div><span>Te entró</span><b>${fmt(w.ing)}</b></div><div><span>Racha actual</span><b>🔥 ${k.n} día${k.n===1?'':'s'}</b></div></div>
+    ${w.unnoted?`<p class="xs" style="margin-top:12px;opacity:.85">🤷 ${fmt(w.unnoted)} quedaron "sin detallar" al cuadrar con el banco.</p>`:''}
+  </div>
+  <div class="grid2" style="margin-top:12px"><button class="btn ghost sm" data-a="weekNav" data-s="${addDays(start,-7)}">‹ Semana anterior</button>${addDays(start,7)<=weekStart(todayStr())?`<button class="btn ghost sm" data-a="weekNav" data-s="${addDays(start,7)}">Siguiente ›</button>`:`<span></span>`}</div>`;
+}
+// Cuadrar con el banco
+const cuadreAccs = () => personalAccs().filter(a=>a.type!=='cre'&&!a.noCount);
+function cuadreCard(){
+  if(MY || !cuadreAccs().length) return '';
+  const l=S.settings.lastCuadre; if(l && daysBetween(l,todayStr())<7) return '';
+  return `<div class="card hi"><div class="between" style="gap:10px"><div><b>🏦 ¿Cuadramos con el banco?</b><div class="xs mut">Pon lo que tienes hoy en tus cuentas y te digo cuánto gastaste sin anotar. Tarda 30 segundos.</div></div><button class="btn sm" data-a="cuadre">Cuadrar</button></div></div>`;
+}
+function quickSave(o){
+  const t={id:uid(),type:o.type||'out',amount:o.amount,date:defDate(),ts:Date.now(),note:o.note||''};
+  if(t.type==='out'){ t.cat=o.cat||'ext'; if(o.sub) t.sub=o.sub; }
+  if(o.acc && accById(o.acc)) t.acc=o.acc;
+  const before=streak().n; S.tx.push(t); if(t.acc && S.settings.mainAcc==='__last') S.settings.lastAcc=t.acc; save(); closeModal(); render();
+  const k=streak().n;
+  toast(k>before&&[3,7,14,21,30,60,100].includes(k)?'🔥 ¡'+k+' días seguidos anotando!':(t.type==='in'?'💰 Ingreso anotado: ':'✅ Anotado: ')+fmt(t.amount)+(t.sub?' en '+t.sub:''));
 }
 // Fecha por defecto al anotar: hoy, salvo que estés mirando otro periodo (entonces su primer día)
 function defDate(){
@@ -1905,6 +2027,7 @@ function badDatesCard(){
     <button class="btn full sm" data-a="fixReview" style="margin-top:10px">Revisarlos uno por uno</button>
     <div class="grid2" style="margin-top:8px"><button class="btn ghost sm" data-a="fixDates">Corregir todos</button><button class="btn ghost sm" data-a="fixDatesNo">Todos están bien</button></div></div>`;
 }
+function openQuick(){ const pa=personalAccs(), da=defaultAcc(); openModal('quick',{type:'out',amt:'',acc:(pa.find(a=>a.id===da)||{}).id||''}); }
 function openAdd(prefill){
   ui.form=Object.assign({id:null,type:'out',amount:0,cat:'sup',sub:'',mood:'',note:'',date:todayStr(),acc:'',to:''}, prefill||{});
   const f=ui.form;
@@ -2001,6 +2124,30 @@ function renderModal(){
   else if(k==='spnew') body=mSpNew();
   else if(k==='spjoin') body=mSpJoin();
   else if(k==='mgform') body=mGoalForm(d);
+  else if(k==='quick'){ const acs=personalAccs(), a=accById(d.acc), out=d.type!=='in', F=out?freqList():[];
+    body=`<div class="between" style="margin-bottom:6px"><button class="ib" data-a="closeModal">✕</button>
+      <div class="chips" style="margin:0;flex-wrap:nowrap"><button class="chip ${out?'on':''}" data-a="qkType" data-v="out" style="padding:7px 10px">➖ Gasto</button><button class="chip ${!out?'on':''}" data-a="qkType" data-v="in" style="padding:7px 10px">➕ Ingreso</button></div>
+      ${acs.length?`<button class="chip" data-a="qkAcc" style="margin:0;max-width:110px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:7px 10px" title="Cambiar cuenta">${a?`<span class="bdot" style="background:${bankBy(a.bank).c}"></span>${esc(a.name)}`:'Sin cuenta'} ▾</button>`:'<span></span>'}</div>
+    <div class="qk-amt ${d.amt?'':'empty'}">${d.amt?fmt(+d.amt):'$ 0'}</div>
+    ${F.length?`<div class="xs mut" style="margin-top:4px">⚡ De siempre · un toque y listo</div><div class="qk-freq">${F.map((f,i)=>`<button data-a="qkFreq" data-i="${i}">${subEmoji(f.cat,f.sub)} ${esc(f.note)} ${fmt(f.amount)}</button>`).join('')}</div>`:''}
+    ${out?`<div class="qk-cats">${topCats().map(c=>`<button data-a="qkCat" data-c="${c.cat}" data-s="${esc(c.sub)}"><i>${subEmoji(c.cat,c.sub)}</i>${esc(c.sub||catById(c.cat).name)}</button>`).join('')}</div>`
+      :`<button class="btn full" data-a="qkIn" style="margin:12px 0;height:56px;font-size:1.05rem">💰 Guardar ingreso</button>`}
+    <div class="qk-pad">${['1','2','3','4','5','6','7','8','9','000','0','⌫'].map(k=>`<button data-a="qkKey" data-k="${k}">${k}</button>`).join('')}</div>
+    <div class="xs mut" style="text-align:center;margin-top:10px">${out?'Escribe el monto y toca en qué fue: queda anotado con fecha de hoy.':'Escribe el monto y toca Guardar.'}</div>
+    <button class="link sm" data-a="qkMore" style="display:block;margin:6px auto 0">✏️ Más opciones (nota, fecha, bolsillo…)</button>`; }
+  else if(k==='week') body=`<div class="between" style="margin-bottom:10px"><h2>Tu semana</h2><button class="ib" data-a="closeModal">✕</button></div>${weekView(d.s)}`;
+  else if(k==='cuadre'){ const L=cuadreAccs();
+    if(d.step!==2) body=`<div class="between" style="margin-bottom:8px"><h2>🏦 Cuadrar con el banco</h2><button class="ib" data-a="closeModal">✕</button></div>
+      <p class="xs mut">Mira en la app de cada banco cuánto tienes hoy y escríbelo. Si no sabes alguno, déjalo vacío.</p>
+      ${L.map(a=>`<label class="l"><span class="bdot" style="background:${bankBy(a.bank).c}"></span> ${esc(a.name)} <span class="mut">(la app dice ${fmt(accBal(a))})</span></label><input class="f money" data-money inputmode="numeric" data-cq="${a.id}" placeholder="$ ${fmtIn(Math.max(0,accBal(a)))||'0'}" value="${d.vals&&d.vals[a.id]!=null?fmtIn(d.vals[a.id]):''}">`).join('')}
+      <button class="btn full" data-a="cqNext" style="margin-top:14px">Cuadrar</button>`;
+    else { const R2=d.res;
+      body=`<div class="between" style="margin-bottom:8px"><h2>🏦 Resultado</h2><button class="ib" data-a="closeModal">✕</button></div>
+      ${R2.length?R2.map(r=>{ const a=accById(r.acc); return r.diff>0?`<div class="card" style="padding:12px"><b>${esc(a.name)}: gastaste ${fmt(r.diff)} sin anotar</b><div class="xs mut" style="margin:4px 0 8px">¿En qué fue, más o menos? Si no te acuerdas, déjalo "Sin detallar".</div>
+          <div class="qk-cats" style="margin:0">${[{cat:'ext',sub:'Sin detallar'}].concat(topCats(5)).map(c=>`<button data-a="cqCat" data-acc="${r.acc}" data-c="${c.cat}" data-s="${esc(c.sub)}" style="${r.cat===c.cat&&r.sub===c.sub?'border-color:var(--acc);background:var(--acc);color:#111':''}"><i>${subEmoji(c.cat,c.sub)}</i>${esc(c.sub)}</button>`).join('')}</div></div>`
+        :`<div class="card" style="padding:12px"><b>${esc(a.name)}: tienes ${fmt(-r.diff)} más de lo anotado</b><div class="chips" style="margin-top:8px"><button class="chip ${r.mode==='in'?'on':''}" data-a="cqMode" data-acc="${r.acc}" data-v="in">💰 Me entró plata (ingreso)</button><button class="chip ${r.mode!=='in'?'on':''}" data-a="cqMode" data-acc="${r.acc}" data-v="adj">✏️ Solo ajustar el saldo</button></div></div>`; }).join('')
+      :'<div class="card" style="text-align:center"><div style="font-size:2.4rem">🎯</div><b>¡Todo cuadra!</b><div class="xs mut">Lo que anotaste coincide con el banco.</div></div>'}
+      <button class="btn full" data-a="cqSave" style="margin-top:10px">${R2.length?'Listo, cuadrar':'Cerrar'}</button>`; } }
   else if(k==='repay'){ const dd=Spaces.data(ui.space), me=myEmail(), mine=d.to===me, pa=personalAccs().filter(a=>a.type!=='cre'&&!a.noCount), ca=casaAccs(ui.space).filter(a=>a.type!=='cre');
     const chipsA=(list,sel,act)=>`<div class="chips"><button class="chip ${!sel?'on':''}" data-a="${act}" data-v="">No anotarlo</button>${list.map(a=>`<button class="chip ${sel===a.id?'on':''}" data-a="${act}" data-v="${a.id}"><span class="bdot" style="background:${bankBy(a.bank).c}"></span>${esc(accLabel(a))}</button>`).join('')}</div>`;
     body=`<div class="between" style="margin-bottom:8px"><h2>↩️ ${mine?'Te devuelven':'Devolverle a '+esc(spName(dd,d.to))}</h2><button class="ib" data-a="closeModal">✕</button></div>
@@ -2087,7 +2234,7 @@ const A = {
   month:d=>{ ui.month=addMonth(ui.month,+d.k); render(); },
   monthNow:()=>{ ui.month=ymOf(todayStr()); render(); },
   openMonth:d=>{ ui.month=d.m; ui.stack=[]; ui.tab='resumen'; render(); scrollTo(0,0); },
-  add:()=>ui.space?openSpAdd():openAdd(),
+  add:()=>ui.space?openSpAdd():(S.settings.quickAdd===false?openAdd():openQuick()),
   edit:d=>{ const t=S.tx.find(x=>x.id===d.id);
     if(t&&t.type==='pk'){ ask({title:'Movimiento entre bolsillos', text:'Mover '+fmt(t.amount)+' no cambió tu saldo. ¿Quieres deshacerlo? La plata vuelve a donde estaba.', ok:'Deshacer', danger:true, noInput:true}, ()=>{ S.tx=S.tx.filter(x=>x.id!==t.id); save(); closeModal(); render(); toast('Movimiento deshecho'); }); return; }
     if(t&&(t.type==='sp'||t.type==='slo'||t.type==='srp'||t.type==='plo'||t.type==='prp'||t.type==='sga'||t.type==='sgw'||t.type==='sre')){ const sp=Spaces.list().find(s=>Spaces.data(s.id).items.some(i=>i.id===t.spaceRef)); if(sp){ ui.space=sp.id; ui.stack=[]; ui.tab='inicio'; render(); A.spEdit({id:t.spaceRef}); } else toast('Este gasto es de un espacio compartido que ya no está en este celular'); return; } if(t&&t.type==='pay'){ ui.pform=JSON.parse(JSON.stringify(t)); ui.pform.ext=ui.pform.ext||{}; openModal('pay'); return; } if(t){ ui.form=Object.assign({},t); openModal('tx'); } },
@@ -2226,6 +2373,34 @@ const A = {
     d.items=d.items.filter(x=>x.id!==f.id); d.del=d.del||{}; d.del['i:'+f.id]=Date.now(); Spaces.save(ui.space);
     S.tx=S.tx.filter(t=>!((t.type==='sga'||t.type==='sgw')&&t.spaceRef===f.id)); save(); closeModal(); render(); },
   mgUse:d=>{ const dd=Spaces.data(ui.space), g=dd.items.find(x=>x.id===d.id); if(!g) return; openSpAdd({kind:'g',paidBy:'goal:'+g.id,amount:goalStats(dd,g).bal,note:'Usamos la meta '+g.name}); },
+  quick:()=>openQuick(),
+  qkKey:d=>{ const f=ui.modal.data; let v=f.amt||''; if(d.k==='⌫') v=v.slice(0,-1); else if(v.length<10) v=(v+d.k).replace(/^0+/,''); f.amt=v; renderModal(); },
+  qkType:d=>{ ui.modal.data.type=d.v; renderModal(); },
+  qkAcc:()=>{ const f=ui.modal.data, L=['',...personalAccs().map(a=>a.id)], i=L.indexOf(f.acc||''); f.acc=L[(i+1)%L.length]; renderModal(); },
+  qkCat:d=>{ const f=ui.modal.data; if(!(+f.amt)){ toast('Primero escribe el monto'); return; } quickSave({type:'out',amount:+f.amt,cat:d.c,sub:d.s,acc:f.acc}); },
+  qkIn:()=>{ const f=ui.modal.data; if(!(+f.amt)){ toast('Primero escribe el monto'); return; } quickSave({type:'in',amount:+f.amt,acc:f.acc}); },
+  qkFreq:d=>{ const x=freqList()[+d.i]; if(!x) return; const f=ui.modal.data; quickSave({type:'out',amount:x.amount,cat:x.cat,sub:x.sub,note:x.note,acc:x.acc||f.acc}); },
+  qkMore:()=>{ const f=ui.modal.data; closeModal(); setTimeout(()=>openAdd({type:f.type==='in'?'in':'out',amount:+f.amt||0,acc:f.acc||''}),250); },
+  freqTap:d=>{ const x=freqList()[+d.i]; if(x) quickSave({type:'out',amount:x.amount,cat:x.cat,sub:x.sub,note:x.note,acc:x.acc||defaultAcc()}); },
+  weekOpen:d=>{ S.settings.weekSeen=d.s; save(); openModal('week',{s:d.s}); },
+  weekNav:d=>{ ui.modal.data.s=d.s; renderModal(); },
+  wkTab:d=>{ ui.wkS=d.s; render(); },
+  fullRes:()=>{ ui.fullRes=true; render(); },
+  weekNow:()=>openModal('week',{s:addDays(weekStart(todayStr()),-7)}),
+  uiMode:d=>{ S.settings.uiMode=d.v; save(); render(); toast(d.v==='simple'?'✨ Modo sencillo':'📊 Modo detallado'); },
+  weeklyTog:()=>{ S.settings.weekly=S.settings.weekly===false; save(); render(); },
+  quickTog:()=>{ S.settings.quickAdd=S.settings.quickAdd===false; save(); render(); },
+  cuadre:()=>openModal('cuadre',{step:1,vals:{}}),
+  cqNext:()=>{ const md=ui.modal.data, res=[]; document.querySelectorAll('[data-cq]').forEach(i=>{ if(i.value.trim()==='') return; const a=accById(i.dataset.cq), v=parseAmt(i.value); md.vals[a.id]=v; const diff=Math.round(accBal(a)-v); if(diff) res.push({acc:a.id,diff,cat:'ext',sub:'Sin detallar',mode:'adj'}); });
+    md.res=res; md.step=2; renderModal(); },
+  cqCat:d=>{ const r=ui.modal.data.res.find(x=>x.acc===d.acc); r.cat=d.c; r.sub=d.s; renderModal(); },
+  cqMode:d=>{ const r=ui.modal.data.res.find(x=>x.acc===d.acc); r.mode=d.v; renderModal(); },
+  cqSave:()=>{ const md=ui.modal.data, t=todayStr();
+    for(const r of md.res||[]){ const a=accById(r.acc); if(!a) continue;
+      if(r.diff>0) S.tx.push({id:uid(),type:'out',amount:r.diff,cat:r.cat,sub:r.sub,acc:a.id,note:r.sub==='Sin detallar'?'Gastos sin anotar (cuadre con el banco)':'Gastos sin anotar · '+r.sub,cq:true,date:t,ts:Date.now()});
+      else if(r.mode==='in') S.tx.push({id:uid(),type:'in',amount:-r.diff,acc:a.id,note:'Ingreso sin anotar (cuadre con el banco)',cq:true,date:t,ts:Date.now()});
+      else a.start=startFor(a.type,a.id,md.vals[a.id]); }
+    S.settings.lastCuadre=t; save(); closeModal(); render(); toast((md.res||[]).length?'🏦 Cuentas cuadradas con el banco':'🎯 Todo cuadraba'); },
   fixReview:()=>{ const L=badDates(); openModal('fixdates',{L, pick:Object.fromEntries(L.map(x=>[x.id,x.c]))}); },
   fdTog:d=>{ fdRead(); const P=ui.modal.data.pick, x=ui.modal.data.L.find(y=>y.id===d.id); P[d.id]=P[d.id]?'':x.c; renderModal(); },
   fdAll:d=>{ fdRead(); const md=ui.modal.data; md.L.forEach(x=>md.pick[x.id]=d.v==='1'?(md.pick[x.id]||x.c):''); renderModal(); },
@@ -3054,7 +3229,7 @@ if(!redirecting){
   if(S.settings.pin) showLock();
   let seen=false; try{ seen=!!localStorage.getItem('mikakeibo.tour'); }catch(e){}
   if(!seen && !S.tx.length && !S.accounts.length){ const t0=()=>{ if(locked) return setTimeout(t0,400); openModal('tour',{i:0}); }; setTimeout(t0,400); }
-  if(/[?&]nuevo/.test(location.search)){ history.replaceState(history.state,'',location.pathname); const go2=()=>{ if(locked) return setTimeout(go2,400); openAdd(); }; setTimeout(go2,300); }
+  if(/[?&]nuevo/.test(location.search)){ history.replaceState(history.state,'',location.pathname); const go2=()=>{ if(locked) return setTimeout(go2,400); S.settings.quickAdd===false?openAdd():openQuick(); }; setTimeout(go2,300); }
 }
 // Si cambia el día con la app abierta, refresca
 let lastDay=todayStr(); setInterval(()=>{ if(todayStr()!==lastDay){ lastDay=todayStr(); if(!ui.modal) render(); } },60000);
