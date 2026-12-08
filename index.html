@@ -314,7 +314,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.21.0';
+const APP_VERSION = '8.22.0';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -1824,6 +1824,7 @@ function vMas(){
   return `<div class="card"><b>🎛️ Modo de la app</b><div class="chips" style="margin-top:8px"><button class="chip ${simple?'on':''}" data-a="uiMode" data-v="simple">✨ Sencillo</button><button class="chip ${!simple?'on':''}" data-a="uiMode" data-v="detail">📊 Detallado</button></div>
     <p class="xs mut" style="margin-top:6px">${simple?'Solo lo esencial: cuánto te queda, anotar rápido, racha y tu semana.':'Todo: pilares, presupuestos, análisis, reflexión y más.'}</p>
     <div class="li" style="margin-top:6px"><span class="grow sm">📊 Racha y resumen semanal</span><button class="chip ${S.settings.weekly!==false?'on':''}" data-a="weeklyTog">${S.settings.weekly!==false?'Activado':'Apagado'}</button></div>
+    ${isAdmin()?`<div class="li" style="background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:14px;padding:10px"><span class="grow sm"><b>🔑 Modo administrador</b><div class="xs mut">Puedes ver todos los disfraces en la tienda del cerdito (pestaña "🔑 Todos"), aunque no estén en temporada. Solo verlos: no se pueden comprar.</div><button class="link xs" data-a="adminNew">Cambiar mi código</button></span><button class="chip" data-a="adminOff">Desactivar</button></div>`:''}
     <div class="li"><span class="grow sm">🐷 Mascota (cerdito con monedas y disfraces)</span><button class="chip ${S.settings.pigOn!==false?'on':''}" data-a="pigTog">${S.settings.pigOn!==false?'Activado':'Apagado'}</button></div>
     <div class="li"><span class="grow sm">🎉 Celebraciones al anotar (tipo juego)</span><button class="chip ${S.settings.celebrate!==false?'on':''}" data-a="celebTog">${S.settings.celebrate!==false?'Activado':'Apagado'}</button></div>
     <div class="li"><span class="grow sm">⚡ El botón + abre el anotado rápido</span><button class="chip ${S.settings.quickAdd!==false?'on':''}" data-a="quickTog">${S.settings.quickAdd!==false?'Activado':'Apagado'}</button></div></div>
@@ -1844,7 +1845,7 @@ function vMas(){
     ${it('ayuda','💡','Cómo usar Mi Kakeibo','El método en 1 minuto')}
     <button data-a="tour"><i>🎓</i><div class="grow"><b>Ver el tutorial otra vez</b><span class="xs mut">Los 6 pasos de bienvenida</span></div><span class="mut">›</span></button>
     </div>
-    <div class="card"><div class="between"><div><b>🔄 Actualizaciones</b><div class="xs mut">Tienes la versión ${APP_VERSION}</div></div><button class="btn sm" data-a="checkUpdate">Buscar actualización</button></div>
+    <div class="card"><div class="between"><div><b>🔄 Actualizaciones</b><div class="xs mut">Tienes la versión ${APP_VERSION}${isAdmin()?' · 🔑':` · <button class="link xs" style="padding:0" data-a="adminCode">Tengo un código</button>`}</div></div><button class="btn sm" data-a="checkUpdate">Buscar actualización</button></div>
       <button class="link xs" data-a="doUpdate" style="margin-top:8px">Recargar la app (como F5) · tus datos no se borran</button></div>
     ${installBtn()}
     <p class="xs mut" style="text-align:center">Mi Kakeibo v${APP_VERSION} · Sin anuncios · Sin internet · Tus datos solo en tu celular</p>`;
@@ -2106,13 +2107,20 @@ const PIG_ITEMS=[
   {id:'straw',slot:'head',name:'Sombrero de paja',p:15,e:'🌾',m:1},
   {id:'hibiscus',slot:'head',name:'Flor de playa',p:10,e:'🌺',m:1}
 ];
+// Cada disfraz ocupa UN lugar del cuerpo; se combinan todos los que estén en lugares distintos
+const PIG_SLOT={bow:'deco',flower:'deco',hibiscus:'deco', roundg:'eyes',sung:'eyes',monocle:'eyes',heartg:'eyes',newyear:'eyes', mustache:'nose',rudolph:'nose', float:'body',ruana:'body', snow:'fx',confetti:'fx'};
+PIG_ITEMS.forEach(x=>{ if(PIG_SLOT[x.id]) x.slot=PIG_SLOT[x.id]; });
+const PIG_GROUPS=[['all','Todo',null],['head','Cabeza',['head','deco']],['face','Cara',['eyes','nose']],['neck','Cuello',['neck']],['body','Cuerpo',['body','back']],['aura','Brillo',['aura','fx']]];
+const inGroup=(f,x)=>{ const g=PIG_GROUPS.find(g=>g[0]===f); return !g||!g[2]||g[2].includes(x.slot); };
+const PIG_VB={head:'15 -12 170 150',deco:'15 -12 170 150',eyes:'45 45 110 110',nose:'45 45 110 110',neck:'20 64 160 150',body:'0 60 200 160'};
+function normWear(w){ const W={}; for(const id of Object.values(w||{})){ const it=PIG_ITEMS.find(x=>x.id===id); if(it) W[it.slot]=id; } return W; }
 const PIG_COLS={12:{name:'Navidad',e:'🎄',bg:'linear-gradient(135deg,#c62828,#2e7d32)'},1:{name:'Vacaciones y feria',e:'🏖️',bg:'linear-gradient(135deg,#ff8a00,#00a6c8)'}};
 const curMon=()=>Number(todayStr().slice(5,7));
 function pigCol(){ const m=curMon(); return PIG_COLS[m]?Object.assign({m,items:PIG_ITEMS.filter(x=>x.m===m)},PIG_COLS[m]):null; }
 const inShop=it=>!it.m||it.m===curMon();
 const SHIELD_PRICE=10, SHIELD_MAX=2;
 const pigOn = () => !MY && S.settings.pigOn!==false;
-function pigState(){ const p=S.settings.pig||(S.settings.pig={name:'Chanchito',owned:['bow'],worn:{head:'bow'},shields:0,shieldsBought:0,frozen:[]}); p.owned=p.owned||['bow']; p.worn=p.worn||{}; p.frozen=p.frozen||[]; p.farm=p.farm||[]; return p; }
+function pigState(){ const p=S.settings.pig||(S.settings.pig={name:'Chanchito',owned:['bow'],worn:{head:'bow'},shields:0,shieldsBought:0,frozen:[]}); p.owned=p.owned||['bow']; p.worn=normWear(p.worn); p.frozen=p.frozen||[]; p.farm=p.farm||[]; return p; }
 // Días anotados por ESTE cerdito (desde que llegó). El primero cuenta toda la historia.
 function pigDays(p){ p=p||pigState(); const b=p.born||''; let n=0; for(const d of loggedDays()) if(d>=b) n++; return n; }
 const dShortY = ds => { const d=parseD(ds); return d.getDate()+' '+MONTHS[d.getMonth()].slice(0,3)+' '+d.getFullYear(); };
@@ -2155,7 +2163,7 @@ function pigMood(){
 // Dibujo del cerdito (SVG). wear = {head,face,neck,back,aura}
 function pigSVG(o={}){
   const mood=o.mood||'normal', w=o.wear||{}, st=o.stage||2, sc=pigStage([0,0,7,30,100][st]||7).s;
-  const has=sl=>w[sl];
+  const W=normWear(w), has=sl=>W[sl];
   const eyes=mood==='happy'?`<path d="M74 90 q8 -10 16 0" stroke="#3a1a26" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M110 90 q8 -10 16 0" stroke="#3a1a26" stroke-width="5" fill="none" stroke-linecap="round"/>`
     :mood==='sad'?`<g><ellipse cx="82" cy="91" rx="6" ry="7" fill="#3a1a26"/><ellipse cx="118" cy="91" rx="6" ry="7" fill="#3a1a26"/><path d="M72 80 l14 4 M128 80 l-14 4" stroke="#3a1a26" stroke-width="3" stroke-linecap="round"/><path d="M80 100 q-3 8 1 12 q4 -4 -1 -12z" fill="#7cc7ff"/></g>`
     :`<g class="blink"><ellipse cx="82" cy="89" rx="6.5" ry="8" fill="#3a1a26"/><ellipse cx="118" cy="89" rx="6.5" ry="8" fill="#3a1a26"/><circle cx="84.5" cy="86" r="2.3" fill="#fff"/><circle cx="120.5" cy="86" r="2.3" fill="#fff"/></g>`;
@@ -2197,7 +2205,8 @@ function pigSVG(o={}){
     bell:`<path d="M70 134 Q100 148 130 134" stroke="#e53935" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M89 160 Q89 141 100 139 Q111 141 111 160 Z" fill="#ffc82e" stroke="#e0a400" stroke-width="2"/><circle cx="100" cy="162" r="3.5" fill="#e0a400"/>`,
     cane:`<path d="M164 194 L164 126 Q164 110 152 112 Q144 114 146 124" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M164 194 L164 126 Q164 110 152 112 Q144 114 146 124" stroke="#e53935" stroke-width="9" fill="none" stroke-dasharray="6 7"/>`,
     vueltiao:`<ellipse cx="100" cy="56" rx="72" ry="14" fill="#f3e6c4" stroke="#2b2b2b" stroke-width="2"/><ellipse cx="100" cy="56" rx="58" ry="10" fill="none" stroke="#2b2b2b" stroke-width="3" stroke-dasharray="5 4"/><path d="M72 56 Q74 18 100 16 Q126 18 128 56 Z" fill="#f3e6c4" stroke="#2b2b2b" stroke-width="2"/><path d="M76 30 H124 M74 42 H126" stroke="#2b2b2b" stroke-width="3.5" stroke-dasharray="4 3"/>`,
-    float:`<ellipse cx="100" cy="168" rx="66" ry="18" fill="#ffd23d" stroke="#e0a400" stroke-width="3"/><path d="M50 162 Q100 176 150 162" stroke="#fff6b0" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="40" cy="150" r="12" fill="#ffd23d" stroke="#e0a400" stroke-width="2"/><ellipse cx="29" cy="153" rx="7" ry="4" fill="#ff8a00"/><circle cx="38" cy="146" r="2.2" fill="#3a1a26"/>`,
+    float:{b:`<path d="M34 160 A66 16 0 0 1 166 160" stroke="#e8b400" stroke-width="15" fill="none" stroke-linecap="round"/>`,
+      f:`<path d="M34 160 A66 16 0 0 0 166 160" stroke="#ffd23d" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M52 168 Q100 180 148 168" stroke="#fff6b0" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="38" cy="148" r="12" fill="#ffd23d" stroke="#e0a400" stroke-width="2"/><ellipse cx="27" cy="151" rx="7" ry="4" fill="#ff8a00"/><circle cx="36" cy="144" r="2.2" fill="#3a1a26"/>`},
     ruana:`<path d="M58 132 Q100 124 142 132 L158 186 Q100 198 42 186 Z" fill="#7a4b2a"/><path d="M50 160 Q100 170 150 160 M46 176 Q100 186 154 176" stroke="#e8c27a" stroke-width="4" fill="none"/>`+[...Array(12)].map((_,i)=>`<path d="M${48+i*9.5} ${188+Math.sin(i/11*Math.PI)*6} v7" stroke="#7a4b2a" stroke-width="2.5" stroke-linecap="round"/>`).join(''),
     confetti:[[24,40,'#ff4d8d',20],[178,52,'#3da5ff',-30],[30,150,'#ffd23d',45],[172,140,'#3ddc84',10],[60,12,'#a66bff',-15],[142,18,'#ff8a00',35],[14,96,'#3ddc84',60],[188,98,'#ff4d8d',-50],[100,2,'#3da5ff',0]].map(([x,y,c,r])=>`<rect x="${x-5}" y="${y-3}" width="10" height="6" rx="1.5" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`).join(''),
     lei:[0,1,2,3,4,5,6,7].map(i=>{ const [x,y]=bz(i/7,[58,134],[100,154],[142,134]); return petals(x,y,['#ff5fa2','#ff9f43','#a66bff','#ff5fa2'][i%4],5)+`<circle cx="${x}" cy="${y}" r="2.6" fill="#ffd23d"/>`; }).join(''),
@@ -2206,25 +2215,25 @@ function pigSVG(o={}){
     straw:`<ellipse cx="100" cy="56" rx="64" ry="12" fill="#e9c46a" stroke="#c9a24a" stroke-width="2"/><path d="M70 56 Q72 22 100 20 Q128 22 130 56 Z" fill="#f4d58d" stroke="#c9a24a" stroke-width="2"/><rect x="71" y="44" width="58" height="9" fill="#e63946"/>`,
     hibiscus:petals(134,50,'#ff3b6b',10)+`<circle cx="134" cy="50" r="4" fill="#ffd23d"/><path d="M134 50 l8 -10" stroke="#ffd23d" stroke-width="2"/>`
   });
-  const g=id=>id&&I[id]?I[id]:'';
-  const power=st>=4||has('aura')==='aura';
+  const g=id=>id&&I[id]?(typeof I[id]==='string'?I[id]:I[id].f||''):'', gb=id=>id&&I[id]&&typeof I[id]==='object'?I[id].b||'':'';
+  const power=st>=4;
   return `<svg class="pigsvg ${mood}" viewBox="${o.vb||'0 0 200 210'}" aria-label="Cerdito"><defs><radialGradient id="gl"><stop offset="0" stop-color="#ffe680" stop-opacity=".9"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient>
     <radialGradient id="pk" cx=".4" cy=".35"><stop offset="0" stop-color="#ffd3df"/><stop offset="1" stop-color="#ff9fba"/></radialGradient></defs>
     ${power&&has('aura')!=='aura'?I.aura:''}${g(has('aura'))}
     <g transform="translate(100 105) scale(${sc}) translate(-100 -105)"><g class="bob">
-    ${g(has('back'))}
+    ${g(has('back'))}${gb(has('body'))}
     <path class="tail" d="M150 150 q16 -6 12 -18 q-4 -10 -12 -2 q-6 8 6 10" stroke="#ff8fab" stroke-width="5" fill="none" stroke-linecap="round"/>
     <ellipse cx="100" cy="150" rx="54" ry="42" fill="url(#pk)"/>
     <ellipse cx="100" cy="158" rx="30" ry="22" fill="#ffe3ea" opacity=".8"/>
     <rect x="64" y="176" width="16" height="24" rx="8" fill="#ff9fba"/><rect x="120" y="176" width="16" height="24" rx="8" fill="#ff9fba"/>
     <rect x="66" y="194" width="12" height="7" rx="3.5" fill="#d9607e"/><rect x="122" y="194" width="12" height="7" rx="3.5" fill="#d9607e"/>
-    ${g(has('neck'))}
+    ${g(has('body'))}${g(has('neck'))}
     <path d="M56 70 Q46 30 76 44 Z" fill="#ff8fab"/><path d="M144 70 Q154 30 124 44 Z" fill="#ff8fab"/><path d="M60 62 Q56 42 72 48 Z" fill="#ffc2d3"/><path d="M140 62 Q144 42 128 48 Z" fill="#ffc2d3"/>
     <circle cx="100" cy="96" r="50" fill="url(#pk)"/>
     <ellipse cx="68" cy="108" rx="9" ry="5.5" fill="#ff7096" opacity=".45"/><ellipse cx="132" cy="108" rx="9" ry="5.5" fill="#ff7096" opacity=".45"/>
     ${eyes}
     <ellipse cx="100" cy="110" rx="19" ry="13" fill="#ff9fb8" stroke="#ff7f9f" stroke-width="2"/><ellipse cx="93" cy="110" rx="3.2" ry="4.5" fill="#c4466a"/><ellipse cx="107" cy="110" rx="3.2" ry="4.5" fill="#c4466a"/>
-    ${mouth}${g(has('face'))}${g(has('head'))}
+    ${mouth}${g(has('nose'))}${g(has('eyes'))}${g(has('head'))}${g(has('deco'))}${g(has('fx'))}
     </g></g></svg>`;
 }
 function pigWidget(){
@@ -2247,13 +2256,21 @@ function pigShieldCheck(){
     if(used) setTimeout(()=>toast('🛡️ '+(p.name||'Tu cerdito')+' usó '+(used>1?used+' escudos':'un escudo')+' y salvó tu racha'),600); }
   save();
 }
+function shopTile(it,p,e){ const own=p.owned.includes(it.id), worn=p.worn[it.slot]===it.id, off=!own&&!inShop(it);
+  return `<button class="${own?'own':''} ${worn?'worn':''} ${!own&&(off||e.coins<it.p)?'poor':''}" data-a="pigTry" data-id="${it.id}"><div class="ic">${pigSVG({mood:'normal',wear:{[it.slot]:it.id},stage:2,vb:PIG_VB[it.slot]})}</div>${it.name}<span class="pr">${worn?'✓ Puesto':own?'Tuyo':off?'🔒 '+MONTHS[it.m-1]:it.p?it.p+' 🪙':'Gratis'}</span></button>`; }
+/* ---------- Modo administrador (solo ver disfraces de otras temporadas; no se pueden comprar) ----------
+   El código no está escrito aquí: solo su huella (SHA-256). Se activa por dispositivo. */
+const ADMIN_H='d0cb0956d10560d8f2f83a8ebd954f616b29788e435e8ca752ea344d750cd7b8';
+const normCode=c=>String(c||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toUpperCase();
+async function sha(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+const isAdmin=()=>{ try{ return localStorage.getItem('mikakeibo.admin')==='1'; }catch(e){ return false; } };
 function vChancho(){
   const p=pigState(), m=pigMood(), e=pigEconomy(), pd=pigDays(p), st=pigStage(pd), k=streak(), prev=ui.pigTry;
   const wear=Object.assign({},p.worn); if(prev&&!p.owned.includes(prev)){ const it=PIG_ITEMS.find(x=>x.id===prev); if(it) wear[it.slot]=it.id; }
-  const slots=[['all','Todo'],['head','Cabeza'],['face','Cara'],['neck','Cuello'],['back','Espalda'],['aura','Brillo']], f=ui.pigSlot||'all';
-  const col=pigCol(), tab=ui.pigCol&&(ui.pigCol!=='mes'||col)?ui.pigCol:(col?'mes':'cla');
+  const slots=PIG_GROUPS, f=ui.pigSlot||'all', admin=isAdmin();
+  const col=pigCol(), tab=ui.pigCol&&(ui.pigCol!=='mes'||col)&&(ui.pigCol!=='adm'||admin)?ui.pigCol:(col?'mes':'cla');
   if(col&&tab==='mes'&&p.colSeen!==ymOf(todayStr())){ p.colSeen=ymOf(todayStr()); setTimeout(()=>{ try{ save(); }catch(x){} },50); }
-  const items=tab==='mes'?col.items:tab==='mine'?PIG_ITEMS.filter(x=>p.owned.includes(x.id)&&(f==='all'||x.slot===f)):PIG_ITEMS.filter(x=>!x.m&&(f==='all'||x.slot===f));
+  const items=tab==='mes'?col.items:tab==='mine'?PIG_ITEMS.filter(x=>p.owned.includes(x.id)&&inGroup(f,x)):tab==='adm'?[]:PIG_ITEMS.filter(x=>!x.m&&inGroup(f,x));
   const nextItem=PIG_ITEMS.filter(x=>inShop(x)&&!p.owned.includes(x.id)&&x.p>e.coins).sort((a,b)=>a.p-b.p)[0];
   const left=col?daysBetween(todayStr(),addDays(ymOf(todayStr())+'-01',40).slice(0,7)+'-01'):0;
   let h=`<div class="pigroom"><div class="floor"></div>
@@ -2263,9 +2280,9 @@ function vChancho(){
     <div class="xs" style="opacity:.85">${st.name} · ${pd} día${pd===1?'':'s'} anotados${st.next?' · crece a los '+st.next:''}</div>
     ${st.next?`<div class="bar" style="height:8px;margin:8px auto 0;max-width:240px;background:#ffffff66"><i style="width:${Math.min(100,pd/st.next*100)}%;background:#ff5f8f"></i></div>`:''}
     <div class="sm" style="margin-top:8px">${m.txt}</div></div></div>`;
-  if(prev){ const it=PIG_ITEMS.find(x=>x.id===prev), own=p.owned.includes(prev);
-    h+=`<div class="card" style="margin-top:12px;text-align:center"><b>${it.e} ${it.name}</b><div class="xs mut">${own?'Ya es tuyo':'Cuesta '+it.p+' 🪙'+(e.coins<it.p?' · te faltan '+(it.p-e.coins):'')}</div>
-      <div class="grid2" style="margin-top:10px">${own?`<button class="btn sm" data-a="pigWear" data-id="${it.id}">${p.worn[it.slot]===it.id?'Quitárselo':'Ponérselo'}</button>`:`<button class="btn sm" data-a="pigBuy" data-id="${it.id}" ${e.coins<it.p?'disabled style="opacity:.5"':''}>Comprar</button>`}<button class="btn ghost sm" data-a="pigTry" data-id="">Cerrar</button></div></div>`; }
+  if(prev){ const it=PIG_ITEMS.find(x=>x.id===prev), own=p.owned.includes(prev), off=!own&&!inShop(it);
+    h+=`<div class="card" style="margin-top:12px;text-align:center"><b>${it.e} ${it.name}</b><div class="xs mut">${own?'Ya es tuyo':off?'🔑 Solo vista de administrador · llega en '+MONTHS[it.m-1]+' · '+it.p+' 🪙':'Cuesta '+it.p+' 🪙'+(e.coins<it.p?' · te faltan '+(it.p-e.coins):'')}</div>
+      <div class="grid2" style="margin-top:10px">${off?`<button class="btn sm" disabled style="opacity:.5">No se puede comprar</button>`:own?`<button class="btn sm" data-a="pigWear" data-id="${it.id}">${p.worn[it.slot]===it.id?'Quitárselo':'Ponérselo'}</button>`:`<button class="btn sm" data-a="pigBuy" data-id="${it.id}" ${e.coins<it.p?'disabled style="opacity:.5"':''}>Comprar</button>`}<button class="btn ghost sm" data-a="pigTry" data-id="">Cerrar</button></div></div>`; }
   const nf=p.farm.length, nm=esc(p.name||'Chanchito');
   h+=`<div class="card" style="margin-top:12px;background:linear-gradient(135deg,#e3f7d8,#fff6d6);color:#2c4a1e">
     <div class="between" style="gap:10px"><div><b>🌾 La granja${nf?' · '+nf+' cerdito'+(nf>1?'s':''):''}</b>
@@ -2273,12 +2290,12 @@ function vChancho(){
     ${nf?`<button class="btn ghost sm" style="flex:none" data-a="go" data-t="granja">Visitar ›</button>`:''}</div>
     ${pd>=100?`<button class="btn sm" style="margin-top:10px;width:100%" data-a="pigBye">🌾 Llevar a ${nm} a la granja</button>`:`<div class="bar" style="height:6px;margin-top:8px;background:#00000012"><i style="width:${Math.min(100,pd)}%;background:#6cc04a"></i></div>`}</div>`;
   h+=`<div class="card"><div class="between"><h3 style="margin:0">🛍️ Tienda</h3><span class="xs mut">${nextItem?'Siguiente: '+nextItem.e+' en '+(nextItem.p-e.coins)+' 🪙':'¡Puedes comprar algo!'}</span></div>
-    <div class="chips" style="margin:10px 0 6px">${col?`<button class="chip ${tab==='mes'?'on':''}" data-a="pigCol" data-v="mes">${col.e} ${col.name}</button>`:''}<button class="chip ${tab==='cla'?'on':''}" data-a="pigCol" data-v="cla">Clásicos</button><button class="chip ${tab==='mine'?'on':''}" data-a="pigCol" data-v="mine">Mi ropero</button></div>
+    <div class="chips" style="margin:10px 0 6px">${col?`<button class="chip ${tab==='mes'?'on':''}" data-a="pigCol" data-v="mes">${col.e} ${col.name}</button>`:''}<button class="chip ${tab==='cla'?'on':''}" data-a="pigCol" data-v="cla">Clásicos</button><button class="chip ${tab==='mine'?'on':''}" data-a="pigCol" data-v="mine">Mi ropero</button>${admin?`<button class="chip ${tab==='adm'?'on':''}" data-a="pigCol" data-v="adm">🔑 Todos</button>`:''}</div>
     ${tab==='mes'?`<div style="background:${col.bg};color:#fff;border-radius:18px;padding:12px 14px;margin:6px 0 10px"><b>${col.e} Colección de ${MONTHS[col.m-1]}: ${col.name}</b><div class="xs" style="opacity:.92;margin-top:2px">Se va en ${left} día${left===1?'':'s'} y vuelve en ${MONTHS[col.m-1]} del próximo año. Lo que compres es tuyo para siempre.</div></div>`
-      :`<div class="chips" style="margin:0 0 10px">${slots.map(([v,l])=>`<button class="chip ${f===v?'on':''}" data-a="pigSlot" data-v="${v}">${l}</button>`).join('')}</div>`}
+      :tab==='adm'?`<div class="xs mut" style="margin:4px 0">🔑 Vista de administrador: todos los disfraces de todas las temporadas. Puedes probártelos tocándolos, pero los de otra temporada no se pueden comprar.</div>`:`<div class="chips" style="margin:0 0 10px">${slots.map(([v,l])=>`<button class="chip ${f===v?'on':''}" data-a="pigSlot" data-v="${v}">${l}</button>`).join('')}</div>`}
     ${tab==='mine'&&!items.length?'<p class="sm mut">Aquí aparecen los disfraces que vas comprando.</p>':''}
-    <div class="shop">${items.map(it=>{ const own=p.owned.includes(it.id), worn=p.worn[it.slot]===it.id;
-      return `<button class="${own?'own':''} ${worn?'worn':''} ${!own&&e.coins<it.p?'poor':''}" data-a="pigTry" data-id="${it.id}"><div class="ic">${pigSVG({mood:'normal',wear:{[it.slot]:it.id},stage:2,vb:{head:'15 -12 170 150',face:'45 45 110 110',neck:'20 64 160 150'}[it.slot]})}</div>${it.name}<span class="pr">${worn?'✓ Puesto':own?'Tuyo':it.p?it.p+' 🪙':'Gratis'}</span></button>`; }).join('')}</div></div>
+    ${tab==='adm'?[[null,'Clásicos']].concat(Object.keys(PIG_COLS).map(Number).sort((a,b)=>((a-curMon()+12)%12)-((b-curMon()+12)%12)).map(m=>[m,PIG_COLS[m].e+' '+PIG_COLS[m].name+' · '+MONTHS[m-1]])).map(([m,l])=>`<div class="xs mut" style="font-weight:800;margin:12px 0 6px">${l}${m&&m!==curMon()?' (fuera de temporada)':''}</div><div class="shop">${PIG_ITEMS.filter(x=>m?x.m===m:!x.m).map(it=>shopTile(it,p,e)).join('')}</div>`).join('')
+      :`<div class="shop">${items.map(it=>shopTile(it,p,e)).join('')}</div>`}</div>
   <div class="card pigshield"><div class="between" style="gap:10px"><div><b>🛡️ Escudo de racha</b><div class="xs mut">Si un día se te olvida anotar, el escudo cuida tu racha solo. Puedes tener ${SHIELD_MAX}.</div></div><button class="btn sm" data-a="pigShield" ${e.coins<SHIELD_PRICE||(p.shields||0)>=SHIELD_MAX?'disabled style="opacity:.5"':''}>${SHIELD_PRICE} 🪙</button></div></div>
   <div class="card"><h3>🪙 Cómo ganar monedas</h3>
     <div class="li"><span class="grow sm">📝 Cada día que anotas algo (o "No gasté nada")</span><b>+1</b></div>
@@ -2788,6 +2805,10 @@ const A = {
   pigMem:d=>openModal('pigmem',{id:d.id}),
   pigRetire:()=>{ const p=pigState(); if(pigDays(p)<100) return; const m=pigMemory(p), old=m.name; p.farm=p.farm.concat([m]); p.born=todayStr(); p.worn={}; p.name='Bebé'; save(); closeModal(); confetti();
     setTimeout(()=>ask({title:'¡Llegó un cerdito bebé! 🐣', text:esc(old)+' ya está en la granja comiendo manzanas 🍎. Este pequeñito acaba de llegar. ¿Cómo se va a llamar?', value:'', ok:'Ponerle nombre'}, ()=>{ const v=($('#pIn').value||'').trim().slice(0,18); p.name=v||'Bebé'; save(); closeModal(); render(); toast('🐣 ¡Bienvenido, '+p.name+'!'); }),450); render(); },
+  adminCode:()=>ask({title:'🔑 Código', text:'Escribe tu código.', value:'', ok:'Activar'}, async ()=>{ const v=normCode($('#pIn').value); const h=v?await sha('mk:'+v):''; closeModal();
+    if(h && h===(S.settings.adminH||ADMIN_H)){ try{ localStorage.setItem('mikakeibo.admin','1'); }catch(e){} render(); toast('🔑 Modo administrador activado'); } else toast('Ese código no funciona'); }),
+  adminOff:()=>{ try{ localStorage.removeItem('mikakeibo.admin'); }catch(e){} if(ui.pigCol==='adm') ui.pigCol=null; ui.pigTry=null; render(); toast('Modo administrador desactivado'); },
+  adminNew:()=>ask({title:'Cambiar mi código', text:'Escribe el código nuevo (mínimo 6 letras o números). El anterior deja de funcionar en tus dispositivos.', value:'', ok:'Guardar'}, async ()=>{ const v=normCode($('#pIn').value); if(v.length<6){ toast('Mínimo 6 letras o números'); return; } S.settings.adminH=await sha('mk:'+v); save(); closeModal(); toast('🔑 Código cambiado'); }),
   pigTog:()=>{ S.settings.pigOn=S.settings.pigOn===false; save(); render(); },
   celebTog:()=>{ S.settings.celebrate=S.settings.celebrate===false; save(); render(); if(S.settings.celebrate!==false){ const b=streak().n; celebrate(b-1,false); } },
   qkKey:d=>{ const f=ui.modal.data; let v=f.amt||''; if(d.k==='⌫') v=v.slice(0,-1); else if(v.length<10) v=(v+d.k).replace(/^0+/,''); f.amt=v; renderModal(); },
