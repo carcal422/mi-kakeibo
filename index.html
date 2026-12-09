@@ -314,7 +314,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.22.2';
+const APP_VERSION = '8.22.3';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -2054,10 +2054,13 @@ function freqList(n=6){
 }
 // Racha: días seguidos con algo anotado
 function loggedDays(){ const days=new Set(); for(const t of S.tx){ if(t.type==='sob'||t.type==='pk'||t.start) continue; if(t.date&&t.date<=todayStr()) days.add(t.date); } return days; }
+// Las rachas empiezan a contar desde esta fecha (pausa por las fiestas de velitas)
+const STREAK_START='2026-12-10';
 function streak(){
-  const days=loggedDays(); for(const f of ((S.settings.pig||{}).frozen||[])) days.add(f);
-  let d=todayStr(), n=0; if(!days.has(d)) d=addDays(d,-1);
-  while(days.has(d)){ n++; d=addDays(d,-1); } return {n, today:days.has(todayStr())};
+  const t=todayStr(), days=loggedDays(); for(const f of ((S.settings.pig||{}).frozen||[])) days.add(f);
+  if(t<STREAK_START) return {n:0, today:days.has(t), paused:true};
+  let d=t, n=0; if(!days.has(d)) d=addDays(d,-1);
+  while(d>=STREAK_START && days.has(d)){ n++; d=addDays(d,-1); } return {n, today:days.has(t)};
 }
 /* ---------- LA MASCOTA (cerdito) ----------
    Lo que dicen los estudios y cómo se aplica aquí:
@@ -2157,7 +2160,8 @@ function pigStage(n){ return n>=100?{k:4,name:'Chanchito poderoso',next:null,s:1
 function pigMood(){
   const t=todayStr(), days=loggedDays(), zero=S.tx.some(x=>x.type==='zero'&&x.date===t);
   if(days.has(t)) return zero?{m:'happy',txt:'¡Hoy no gastaste nada! Estoy feliz 🥰'}:{m:'happy',txt:['¡Ñam! Gracias por anotar 😋','¡Me encanta cuando anotas! 💕','Barriguita llena, cuentas claras 🐷'][strHash(t)%3]};
-  const fr=(S.settings.pig||{}).frozen||[]; const last=[...days,...fr].sort().pop(); const gap=last?daysBetween(last,t):99;
+  if(t<STREAK_START) return {m:'normal',txt:'🕯️ ¡Felices velitas! Las rachas arrancan el 10 de diciembre'};
+  const fr=(S.settings.pig||{}).frozen||[]; let last=[...days,...fr].sort().pop(); const pre=addDays(STREAK_START,-1); if(!last||last<pre) last=pre; const gap=daysBetween(last,t);
   if(gap<=2) return {m:'hungry',txt:'Tengo hambre… ¿anotamos lo de hoy? 🍎'};
   if(gap<=5) return {m:'sad',txt:'Te extraño 🥺 Con un gasto o un "no gasté" me alegras'};
   return {m:'sad',txt:'¡Volviste! Te estaba esperando 🐷 Anota algo y seguimos'};
@@ -2249,16 +2253,16 @@ function pigWidget(){
   if(feed){ p.fedAnim=t; setTimeout(()=>{ try{ save(); }catch(x){} },50); }
   return `<div class="pigw" data-a="pigPet"><div class="pv">${pigSVG({mood:m.m,wear:p.worn,stage:st.k})}${feed?`<span class="food">🍎</span>`:''}</div>
     <div class="txt"><div class="nm">${esc(p.name||'Chanchito')}</div><div class="md">${m.txt}</div>
-      <div class="row3"><span class="pill2">${k.n?'🔥 '+k.n+' día'+(k.n>1?'s':''):'🔥 0'}</span><span class="pill2">🪙 ${e.coins}</span>${p.shields?`<span class="pill2">🛡️ ${p.shields}</span>`:''}<span class="pill2" data-a="go" data-t="chancho">${pigCol()&&p.colSeen!==ymOf(t)?'✨ ¡Colección nueva! ›':'🛍️ Tienda ›'}</span></div></div>
+      <div class="row3"><span class="pill2">${k.paused?'🔥 arranca el 10 dic':k.n?'🔥 '+k.n+' día'+(k.n>1?'s':''):'🔥 0'}</span><span class="pill2">🪙 ${e.coins}</span>${p.shields?`<span class="pill2">🛡️ ${p.shields}</span>`:''}<span class="pill2" data-a="go" data-t="chancho">${pigCol()&&p.colSeen!==ymOf(t)?'✨ ¡Colección nueva! ›':'🛍️ Tienda ›'}</span></div></div>
     ${feed?`<span class="coinpop">+1 🪙</span>`:''}</div>`;
 }
 // Escudo: si ayer no anotaste y tienes escudos, cuida la racha solo
 function pigShieldCheck(){
   if(!pigOn()) return; const p=pigState(), t=todayStr(); if(p.shChk===t) return; p.shChk=t;
-  if(p.shields>0){ const days=loggedDays(), fr=new Set(p.frozen), ok=d=>days.has(d)||fr.has(d); let used=0;
+  if(p.shields>0){ const days=loggedDays(), fr=new Set(p.frozen), ok=d=>d<STREAK_START||days.has(d)||fr.has(d); let used=0;
     // Huecos de 1 o 2 días justo antes de hoy, con racha viva antes del hueco
     for(const gap of [1,2]){ const miss=[...Array(gap)].map((_,i)=>addDays(t,-(i+1)));
-      if(miss.every(d=>!ok(d)) && ok(addDays(t,-(gap+1))) && p.shields>=gap){ miss.forEach(d=>p.frozen.push(d)); p.shields-=gap; used=gap; break; } }
+      if(miss.every(d=>!ok(d)) && addDays(t,-(gap+1))>=STREAK_START && ok(addDays(t,-(gap+1))) && p.shields>=gap){ miss.forEach(d=>p.frozen.push(d)); p.shields-=gap; used=gap; break; } }
     p.frozen=p.frozen.filter(d=>d>=addDays(t,-400));
     if(used) setTimeout(()=>toast('🛡️ '+(p.name||'Tu cerdito')+' usó '+(used>1?used+' escudos':'un escudo')+' y salvó tu racha'),600); }
   save();
@@ -2380,7 +2384,7 @@ const celebOn = () => S.settings.celebrate!==false && S.settings.weekly!==false 
 function celebrate(before,zero){
   const k=streak();
   if(!celebOn()){ toast(zero?'🙌 Día sin gastos anotado':'✅ Anotado'); return; }
-  if(!zero && k.n<=before) return false;
+  if(k.paused || (!zero && k.n<=before)) return false;
   const t=todayStr(), ws=weekStart(t), L=['L','M','M','J','V','S','D'], days=new Set(S.tx.filter(x=>x.type!=='sob'&&x.type!=='pk'&&!x.start).map(x=>x.date));
   const mile=[3,7,14,21,30,50,60,100,150,200,365].includes(k.n);
   const zeroCount=S.tx.filter(x=>x.type==='zero').length;
