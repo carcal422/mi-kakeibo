@@ -324,7 +324,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.25.0';
+const APP_VERSION = '8.25.1';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -2480,7 +2480,7 @@ function petParts(pet){ const {sp,c,ear}=petOf(pet), mir=s=>s+`<g transform="tra
   let back='', front='', snout='', tail='', feet='', patB='', patH='';
   // orejas: "back" van detrás de la cabeza (y salen por los huequitos de los gorros); "front" cuelgan por delante
   if(sp==='pig') back=mir(`<path d="M60 80 Q42 20 84 50 Z" fill="${c.ear}"/><path d="M60 62 Q56 42 72 48 Z" fill="${c.inner}"/>`);
-  if(sp==='cat') back=mir(`<path d="M57 74 L58 26 L92 54 Z" fill="${c.ear}" stroke-linejoin="round"/><path d="M63 62 L64 38 L83 55 Z" fill="${c.inner}"/>`);
+  if(sp==='cat') back=mir(`<path d="M58 74 C55 54 57 38 63 29 C72 32 84 42 91 55 Z" fill="${c.ear}"/><path d="M64 63 C62 51 63 42 66 37 C72 40 78 46 82 55 Z" fill="${c.inner}"/>`);
   if(sp==='dog') { if(ear==='up') back=mir(`<path d="M58 78 Q46 30 64 26 Q82 32 92 56 Z" fill="${c.ear}"/><path d="M63 64 Q57 40 66 37 Q76 42 82 56 Z" fill="${c.inner}"/>`);
     else front=mir(`<path d="M66 54 Q38 52 34 92 Q34 118 50 116 Q62 112 64 92 Q68 70 78 58 Z" fill="${c.ear}"/>`); }
   if(sp==='bunny') { if(ear==='up') back=mir(`<g transform="rotate(-12 80 60)"><ellipse cx="80" cy="18" rx="13" ry="38" fill="${c.ear}"/><ellipse cx="80" cy="20" rx="6.5" ry="28" fill="${c.inner}"/></g>`);
@@ -2488,12 +2488,13 @@ function petParts(pet){ const {sp,c,ear}=petOf(pet), mir=s=>s+`<g transform="tra
   // hocico / nariz
   if(sp==='pig') snout=`<ellipse cx="100" cy="110" rx="19" ry="13" fill="${c.nose}" stroke="${c.noseL}" stroke-width="2"/><ellipse cx="93" cy="110" rx="3.2" ry="4.5" fill="${c.nost}"/><ellipse cx="107" cy="110" rx="3.2" ry="4.5" fill="${c.nost}"/>`;
   const wh=(l,o)=>mir(`<g stroke="#5a4a52" stroke-width="1.6" stroke-linecap="round" opacity="${o}"><path d="M72 108 L${72-l} 103"/><path d="M72 113 L${72-l} 115"/></g>`);
-  if(sp==='cat') snout=`<path d="M94 104 h12 l-6 7 z" fill="${c.nose}" stroke-linejoin="round"/><path d="M100 111 v9" stroke="#5a2a3a" stroke-width="2" stroke-linecap="round"/>`+wh(24,.55);
-  if(sp==='dog') snout=`<ellipse cx="100" cy="114" rx="23" ry="16" fill="${c.muz}"/><ellipse cx="100" cy="106" rx="8.5" ry="6" fill="${c.nose}"/><ellipse cx="97" cy="104" rx="2.6" ry="1.6" fill="#fff" opacity=".7"/><path d="M100 112 v8" stroke="#4a2a32" stroke-width="2" stroke-linecap="round"/>`;
-  if(sp==='bunny') snout=`<ellipse cx="100" cy="108" rx="5.5" ry="4" fill="${c.nose}"/><path d="M100 112 v8" stroke="#5a2a3a" stroke-width="2" stroke-linecap="round"/>`+wh(18,.4);
+  const wh3=(o)=>mir(`<g stroke="#6a5a62" stroke-width="1.3" stroke-linecap="round" opacity="${o}"><path d="M80 108 Q66 104 54 104"/><path d="M80 112 Q66 112 53 114"/><path d="M81 116 Q68 119 57 124"/></g>`);
+  if(sp==='cat') snout=`<ellipse cx="93.5" cy="113" rx="8" ry="6.5" fill="${c.pat==='points'?'#f3e3cf':c.belly}" opacity=".95"/><ellipse cx="106.5" cy="113" rx="8" ry="6.5" fill="${c.pat==='points'?'#f3e3cf':c.belly}" opacity=".95"/><path d="M96 106 Q100 104 104 106 Q103 110 100 111 Q97 110 96 106 Z" fill="${c.nose}"/>`+wh3(.5);
+  if(sp==='dog') snout=`<ellipse cx="100" cy="114" rx="23" ry="16" fill="${c.muz}"/><ellipse cx="100" cy="106" rx="8.5" ry="6" fill="${c.nose}"/><ellipse cx="97" cy="104" rx="2.6" ry="1.6" fill="#fff" opacity=".7"/>`;
+  if(sp==='bunny') snout=`<ellipse cx="94" cy="113" rx="7" ry="5.5" fill="${c.belly}" opacity=".9"/><ellipse cx="106" cy="113" rx="7" ry="5.5" fill="${c.belly}" opacity=".9"/><ellipse cx="100" cy="107" rx="5" ry="3.8" fill="${c.nose}"/>`+wh(18,.35);
   // colas
   if(sp==='pig') tail=`<path class="tail" d="M150 150 q16 -6 12 -18 q-4 -10 -12 -2 q-6 8 6 10" stroke="${c.ear}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  if(sp==='cat') tail=`<path class="tail" d="M146 164 C 182 160 184 118 166 102" stroke="${c.pat==='points'?c.pc:c.shade}" stroke-width="10" fill="none" stroke-linecap="round"/>`;
+  if(sp==='cat') tail=`<path class="tail" d="M148 166 C176 168 180 134 166 118" stroke="${c.pat==='points'?c.pc:c.shade}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
   if(sp==='dog') tail=`<path class="tail" d="M148 152 q20 -8 20 -30" stroke="${c.pat==='beagle'?'#ffffff':c.shade}" stroke-width="9" fill="none" stroke-linecap="round"/>`;
   if(sp==='bunny') tail=`<circle class="tail" cx="152" cy="168" r="11" fill="${c.belly}" stroke="${c.shade}" stroke-width="1.5"/>`;
   // patas
@@ -2504,13 +2505,21 @@ function petParts(pet){ const {sp,c,ear}=petOf(pet), mir=s=>s+`<g transform="tra
   if(c.pat==='spots'){ patB=`<ellipse cx="76" cy="140" rx="10" ry="7" fill="${pc}"/><ellipse cx="126" cy="160" rx="12" ry="8" fill="${pc}"/><ellipse cx="100" cy="178" rx="7" ry="5" fill="${pc}"/><ellipse cx="136" cy="132" rx="5" ry="4" fill="${pc}"/>`; patH=`<ellipse cx="126" cy="66" rx="11" ry="8" fill="${pc}"/><ellipse cx="66" cy="118" rx="6" ry="5" fill="${pc}"/><ellipse cx="80" cy="62" rx="5" ry="4" fill="${pc}"/>`; }
   if(c.pat==='band') patB=`<rect x="40" y="128" width="120" height="22" fill="${pc}"/>`;
   if(c.pat==='stripes') patB=`<g stroke="${pc}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"><path d="M56 136 Q100 124 144 136"/><path d="M50 152 Q100 140 150 152"/><path d="M54 168 Q100 156 146 168"/></g>`;
-  if(c.pat==='tabby'){ patH=`<g stroke="${pc}" stroke-width="4.5" stroke-linecap="round"><path d="M92 50 v12"/><path d="M100 47 v15"/><path d="M108 50 v12"/><path d="M50 96 h11"/><path d="M52 104 h8"/><path d="M150 96 h-11"/><path d="M148 104 h-8"/></g>`; patB=`<g stroke="${pc}" stroke-width="5" fill="none" stroke-linecap="round"><path d="M50 140 q10 4 14 16"/><path d="M48 158 q10 2 14 12"/><path d="M150 140 q-10 4 -14 16"/><path d="M152 158 q-10 2 -14 12"/></g>`; }
+  if(c.pat==='tabby'){ patH=`<g stroke="${pc}" stroke-width="3.5" stroke-linecap="round" opacity=".85"><path d="M93 50 q1 5 0 9"/><path d="M100 48 v11"/><path d="M107 50 q-1 5 0 9"/><path d="M51 94 h8"/><path d="M52 101 h6"/><path d="M149 94 h-8"/><path d="M148 101 h-6"/></g>`; patB=`<g stroke="${pc}" stroke-width="5" fill="none" stroke-linecap="round"><path d="M50 140 q10 4 14 16"/><path d="M48 158 q10 2 14 12"/><path d="M150 140 q-10 4 -14 16"/><path d="M152 158 q-10 2 -14 12"/></g>`; }
   if(c.pat==='points') patH=`<ellipse cx="100" cy="112" rx="27" ry="20" fill="${pc}" opacity=".85"/>`;
   if(c.pat==='calico'){ patH=`<ellipse cx="74" cy="72" rx="22" ry="17" fill="${pc}"/><ellipse cx="128" cy="64" rx="15" ry="11" fill="${pc2}"/>`; patB=`<ellipse cx="78" cy="148" rx="18" ry="14" fill="${pc}"/><ellipse cx="126" cy="168" rx="14" ry="10" fill="${pc2}"/><ellipse cx="132" cy="134" rx="9" ry="7" fill="${pc}"/>`; }
   if(c.pat==='beagle'){ patH=`<ellipse cx="100" cy="64" rx="48" ry="26" fill="${pc}"/><ellipse cx="66" cy="98" rx="14" ry="16" fill="${pc}"/><ellipse cx="134" cy="98" rx="14" ry="16" fill="${pc}"/><rect x="94" y="40" width="12" height="62" rx="6" fill="#fff"/>`; patB=`<ellipse cx="100" cy="134" rx="50" ry="20" fill="${pc}"/><ellipse cx="102" cy="130" rx="28" ry="11" fill="${pc2}"/>`; }
   if(c.pat==='husky') patH=`<path d="M58 108 Q62 82 84 92 Q100 70 116 92 Q138 82 142 108 Q140 140 100 146 Q60 140 58 108 Z" fill="${pc}"/><ellipse cx="83" cy="76" rx="5" ry="3.5" fill="${pc}"/><ellipse cx="117" cy="76" rx="5" ry="3.5" fill="${pc}"/>`;
   if(c.pat==='dutch'){ patH=`<ellipse cx="72" cy="84" rx="25" ry="30" fill="${pc}"/><ellipse cx="128" cy="84" rx="25" ry="30" fill="${pc}"/><rect x="92" y="40" width="16" height="70" rx="8" fill="#fff"/>`; patB=`<ellipse cx="138" cy="150" rx="46" ry="46" fill="${pc}"/>`; }
-  return {back,front,snout,tail,feet,patB,patH,earsUp:!!back};
+  const M='#4a2a34', dk='#7a2c44', tongue='#ff8fab';
+  const mouth=mood=>{
+    if(sp==='pig') return mood==='happy'?`<path d="M90 123 Q100 136 110 123 Z" fill="${dk}"/><ellipse cx="100" cy="129" rx="4.5" ry="2.8" fill="${tongue}"/>`:mood==='sad'?`<path d="M93 130 q7 -6 14 0" stroke="${M}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`:mood==='hungry'?`<ellipse cx="100" cy="127" rx="4" ry="5" fill="${dk}"/>`:`<path d="M94 125 q6 4 12 0" stroke="${M}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    const w=`<path d="M100 112 v2.5 M100 114.5 q-3.5 4.5 -7.5 1.5 M100 114.5 q3.5 4.5 7.5 1.5" stroke="${M}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    const teeth=sp==='bunny'?`<path d="M97 117.5 h6 v4.5 q-3 1.2 -6 0 Z" fill="#fff" stroke="${M}" stroke-width="1"/>`:'';
+    if(sp==='cat'||sp==='bunny') return mood==='happy'?w+`<path d="M95 118 Q100 126 105 118 Z" fill="${dk}"/>`+teeth:mood==='sad'?`<path d="M100 112 v3" stroke="${M}" stroke-width="2" stroke-linecap="round"/><path d="M95 121 q5 -4 10 0" stroke="${M}" stroke-width="2" fill="none" stroke-linecap="round"/>`:mood==='hungry'?w+`<ellipse cx="100" cy="120" rx="2.8" ry="3.5" fill="${dk}"/>`:w+teeth;
+    if(sp==='dog') return mood==='happy'?`<path d="M100 112 v4" stroke="${M}" stroke-width="2" stroke-linecap="round"/><path d="M90 117 Q100 131 110 117 Z" fill="${dk}"/><ellipse cx="100" cy="124.5" rx="5" ry="3.6" fill="${tongue}"/>`:mood==='sad'?`<path d="M100 112 v5" stroke="${M}" stroke-width="2" stroke-linecap="round"/><path d="M92 124 q8 -6 16 0" stroke="${M}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`:mood==='hungry'?`<path d="M100 112 v4" stroke="${M}" stroke-width="2" stroke-linecap="round"/><ellipse cx="100" cy="121" rx="3.5" ry="4.2" fill="${dk}"/>`:`<path d="M100 112 v5 M100 117 q-5 5 -10 1 M100 117 q5 5 10 1" stroke="${M}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    return ''; };
+  return {back,front,snout,tail,feet,patB,patH,mouth,earsUp:!!back};
 }
 function pigSVG(o={}){
   const mood=o.mood||'normal', w=o.wear||{}, st=o.stage||2, sc=pigStage([0,0,7,30,100][st]||7).s;
@@ -2596,7 +2605,7 @@ function pigSVG(o={}){
     <ellipse cx="68" cy="108" rx="9" ry="5.5" fill="#ff7096" opacity=".4"/><ellipse cx="132" cy="108" rx="9" ry="5.5" fill="#ff7096" opacity=".4"/>
     ${c.dk&&mood!=='happy'?`<ellipse cx="82" cy="90" rx="10" ry="11.5" fill="#fff"/><ellipse cx="118" cy="90" rx="10" ry="11.5" fill="#fff"/>`:''}${c.dk&&mood==='happy'?eyes.replace(/#3a1a26/g,'#fff4f8'):eyes}
     ${pp.snout}
-    ${mouth}${g(has('nose'))}${g(has('eyes'))}${g(has('head'))}${earsTop}${g(has('deco'))}${g(has('fx'))}
+    ${pp.mouth(mood)}${g(has('nose'))}${g(has('eyes'))}${g(has('head'))}${earsTop}${g(has('deco'))}${g(has('fx'))}
     </g></g></svg>`;
 }
 function pigWidget(){
@@ -2623,9 +2632,9 @@ function mPetCfg(d){ const x=petOf(d), P=x.P, pv=pet=>pet, wear=d.fresh?{}:pigSt
   const thumb=(pet,vb)=>pigSVG({mood:'normal',stage:2,pet,vb});
   return `<div class="between" style="margin-bottom:6px"><h2>${d.fresh?'🐣 ¿Qué animalito llega ahora?':'🎨 Tu mascota'}</h2>${d.fresh?'':'<button class="ib" data-a="closeModal">✕</button>'}</div>
     ${d.fresh?`<p class="sm mut" style="margin-bottom:6px">${esc(d.old||'')} ya está en la granja comiendo manzanas 🍎. Elige quién te acompaña ahora.</p>`:''}
-    <div style="width:170px;height:178px;margin:0 auto">${pigSVG({mood:'happy',stage:d.fresh?1:pigStage(pigDays()).k,pet:{sp:x.sp,col:x.c.id,ear:x.ear},wear})}</div>
-    <label class="l">Animalito</label><div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:6px">${PET_SP.map(sp=>`<button class="chip ${x.sp===sp?'on':''}" data-a="petSp" data-v="${sp}" style="flex-direction:column;padding:6px 2px;border-radius:16px;height:auto"><span style="width:48px;height:48px;display:block">${thumb({sp},'25 25 150 130')}</span><span class="xs">${PETS[sp].n}</span></button>`).join('')}</div>
-    <label class="l">${x.sp==='pig'||x.sp==='dog'?'Raza y color':'Color'}</label><div class="chips">${P.cols.map(c=>`<button class="chip ${x.c.id===c.id?'on':''}" data-a="petCol" data-v="${c.id}" style="padding:4px 10px 4px 4px"><span style="width:30px;height:30px;display:inline-block;vertical-align:middle">${thumb({sp:x.sp,col:c.id,ear:x.ear},'45 40 110 110')}</span>${c.n}</button>`).join('')}</div>
+    <div style="width:170px;height:178px;margin:22px auto 0">${pigSVG({mood:'happy',stage:d.fresh?1:pigStage(pigDays()).k,pet:{sp:x.sp,col:x.c.id,ear:x.ear},wear})}</div>
+    <label class="l">Animalito</label><div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:6px">${PET_SP.map(sp=>`<button class="chip ${x.sp===sp?'on':''}" data-a="petSp" data-v="${sp}" style="flex-direction:column;padding:6px 2px;border-radius:16px;height:auto"><span style="width:52px;height:52px;display:block;overflow:hidden;border-radius:12px">${thumb({sp},'-8 -26 216 240')}</span><span class="xs">${PETS[sp].n}</span></button>`).join('')}</div>
+    <label class="l">${x.sp==='pig'||x.sp==='dog'?'Raza y color':'Color'}</label><div class="chips">${P.cols.map(c=>`<button class="chip ${x.c.id===c.id?'on':''}" data-a="petCol" data-v="${c.id}" style="padding:4px 10px 4px 4px"><span style="width:32px;height:32px;display:inline-block;vertical-align:middle;overflow:hidden;border-radius:50%;background:#fff6f9;margin-right:4px">${thumb({sp:x.sp,col:c.id,ear:x.ear},'18 22 164 164')}</span>${c.n}</button>`).join('')}</div>
     ${P.ears?`<label class="l">Orejas</label><div class="chips">${P.ears.map(([k,l])=>`<button class="chip ${x.ear===k?'on':''}" data-a="petEar" data-v="${k}">${l}</button>`).join('')}</div>`:''}
     <label class="l">Nombre</label><input class="f" id="petName" maxlength="18" value="${esc(d.name||'')}" placeholder="${P.n}">
     ${d.fresh?'':'<p class="xs mut" style="margin-top:6px">Puedes cambiarlo cuando quieras: sus días, monedas y disfraces se quedan igual.</p>'}
