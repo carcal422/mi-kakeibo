@@ -314,7 +314,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.22.5';
+const APP_VERSION = '8.23.0';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -383,14 +383,14 @@ function hash(s){ // candado básico (no es cifrado)
 function defState(){
   return {v:1, created:todayStr(),
     settings:{theme:'auto', pin:null, wishDays:30, autoDrive:true, payMode:'m', payBase:0, saveMode:'pct', saveVal:10, subs:JSON.parse(JSON.stringify(DEFAULT_SUBS)), lastBackup:null},
-    months:{}, tx:[], goals:[], wishes:[], accounts:[], del:{}};
+    months:{}, tx:[], goals:[], wishes:[], accounts:[], debts:[], del:{}};
 }
 function migrate(s){
   const d=defState();
   s.settings=Object.assign(d.settings, s.settings||{});
   s.settings.subs=s.settings.subs||{};
   for(const c of CATS) if(!Array.isArray(s.settings.subs[c.id])) s.settings.subs[c.id]=[...DEFAULT_SUBS[c.id]];
-  s.months=s.months||{}; s.tx=Array.isArray(s.tx)?s.tx:[]; s.goals=s.goals||[]; s.wishes=s.wishes||[]; s.del=(s.del&&typeof s.del==='object')?s.del:{}; s.accounts=Array.isArray(s.accounts)?s.accounts:[]; for(const t of s.tx) if(t.gmf===undefined) t.gmf=0;
+  s.months=s.months||{}; s.tx=Array.isArray(s.tx)?s.tx:[]; s.goals=s.goals||[]; s.wishes=s.wishes||[]; s.debts=Array.isArray(s.debts)?s.debts:[]; s.del=(s.del&&typeof s.del==='object')?s.del:{}; s.accounts=Array.isArray(s.accounts)?s.accounts:[]; for(const t of s.tx) if(t.gmf===undefined) t.gmf=0;
   s.v=1; return s;
 }
 /* Almacenamiento: los movimientos se guardan por año (mikakeibo.v1.tx.2026…) y el resto en
@@ -419,7 +419,7 @@ const devS = () => mine().settings;
    Así se pueden mezclar los datos de varios dispositivos sin perder nada. */
 function recordsOf(s){
   const r=[];
-  s.tx.forEach(o=>r.push(['t:'+o.id,o])); s.goals.forEach(o=>r.push(['g:'+o.id,o])); s.wishes.forEach(o=>r.push(['w:'+o.id,o])); s.accounts.forEach(o=>r.push(['a:'+o.id,o]));
+  s.tx.forEach(o=>r.push(['t:'+o.id,o])); s.goals.forEach(o=>r.push(['g:'+o.id,o])); s.wishes.forEach(o=>r.push(['w:'+o.id,o])); s.accounts.forEach(o=>r.push(['a:'+o.id,o])); (s.debts||[]).forEach(o=>r.push(['d:'+o.id,o]));
   for(const k in s.months) r.push(['m:'+k,s.months[k]]);
   r.push(['s:',s.settings]); return r;
 }
@@ -532,7 +532,7 @@ const ATYPES = {deb:{n:'Débito / ahorros', s:'Débito', e:'💳'}, cre:{n:'Cré
 const bankBy = id => BANKS.find(b=>b.id===id) || BANKS[BANKS.length-1];
 const isOut = t => !t.type || t.type==='out';
 // Movimientos que pasan plata de una cuenta a otra sin ser gasto ni ingreso: entre cuentas, préstamo de la casa y reposición
-const isMove = t => t.type==='tr' || t.type==='slo' || t.type==='srp' || t.type==='plo' || t.type==='prp' || t.type==='sga' || t.type==='sgw' || t.type==='sre';
+const isMove = t => t.type==='tr' || t.type==='slo' || t.type==='srp' || t.type==='plo' || t.type==='prp' || t.type==='sga' || t.type==='sgw' || t.type==='sre' || t.type==='dbi' || t.type==='dbp';
 const accById = id => id ? S.accounts.find(a=>a.id===id) : null;
 const activeAccs = () => S.accounts.filter(a=>!a.archived).map((a,i)=>[a,i]).sort((x,y)=>((x[0].order??1e6+x[1])-(y[0].order??1e6+y[1]))).map(x=>x[0]);
 const accLabel = a => a ? a.name+(a.last4?' ••'+a.last4:'') : '';
@@ -907,12 +907,13 @@ const Peers={
 function describeChange(k,act,o){
   const v=act==='add'?'anotó':act==='edit'?'cambió':'borró';
   if(k.startsWith('t:')){ if(!o) return v+' un movimiento';
-    const tp=o.type==='in'?'un ingreso':o.type==='tr'?'un movimiento entre cuentas':o.type==='pay'?'un pago de nómina':'un gasto';
+    const tp=o.debtId?(o.type==='out'?'un préstamo':'un pago de deuda'):o.type==='in'?'un ingreso':o.type==='tr'?'un movimiento entre cuentas':o.type==='pay'?'un pago de nómina':'un gasto';
     return v+' '+tp+' de '+fmt(o.amount||0)+(o.note?' ('+o.note+')':o.cat&&catById(o.cat)?' en '+catById(o.cat).name:''); }
   if(k.startsWith('a:')) return v+' la cuenta '+((o&&o.name)||'');
   if(k.startsWith('m:')) return v+' el plan del mes';
   if(k.startsWith('g:')) return v+' una meta';
   if(k.startsWith('w:')) return v+' un deseo';
+  if(k.startsWith('d:')) return v+' una deuda'+(o&&o.who?' ('+o.who+')':'');
   if(k==='s:') return 'cambió los ajustes';
   return '';
 }
@@ -1522,7 +1523,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',applyThem
 
 /* ---------- navegación ---------- */
 const MAIN = ['inicio','movs','resumen','mas'];
-const TITLES = {granja:'La granja', chancho:'Tu cerdito', compartir:'Compartir mis finanzas', cuentas:'Cuentas y tarjetas', cuenta:'Cuenta', espacios:'Espacios compartidos', spajustes:'Ajustes del espacio', inicio:'Mi Kakeibo', movs:'Movimientos', resumen:'Resumen', mas:'Más', mes:'Planear el mes', reflexion:'Reflexión del mes', metas:'Metas de ahorro', deseos:'Lista de deseos', ajustes:'Ajustes', historial:'Historial', ayuda:'Cómo usar Mi Kakeibo'};
+const TITLES = {deudas:'Deudas', granja:'La granja', chancho:'Tu cerdito', compartir:'Compartir mis finanzas', cuentas:'Cuentas y tarjetas', cuenta:'Cuenta', espacios:'Espacios compartidos', spajustes:'Ajustes del espacio', inicio:'Mi Kakeibo', movs:'Movimientos', resumen:'Resumen', mas:'Más', mes:'Planear el mes', reflexion:'Reflexión del mes', metas:'Metas de ahorro', deseos:'Lista de deseos', ajustes:'Ajustes', historial:'Historial', ayuda:'Cómo usar Mi Kakeibo'};
 let ui = {tab:'inicio', stack:[], month:ymOf(todayStr()), filter:'all', q:'', form:null, modal:null};
 let ignorePop=0;
 function go(t){
@@ -1555,7 +1556,7 @@ function render(){
   }
   if(ui.tab==='inicio'||ui.tab==='movs'||(Peers.list().length&&['resumen','cuentas'].includes(ui.tab))) h+=spaceSwitch();
   if(ui.space && !Spaces.get(ui.space)) ui.space=null;
-  h+=(ui.space&&ui.tab==='inicio'?vSpace:ui.space&&ui.tab==='movs'?vSpMovs:{cuentas:vCuentas, cuenta:vCuenta, espacios:vEspacios, spajustes:vSpAjustes, inicio:vInicio, movs:vMovs, resumen:vResumen, mas:vMas, mes:vMes, reflexion:vReflexion, metas:vMetas, deseos:vDeseos, ajustes:vAjustes, historial:vHistorial, ayuda:vAyuda, compartir:vCompartir, chancho:vChancho, granja:vGranja}[ui.tab]||vInicio)();
+  h+=(ui.space&&ui.tab==='inicio'?vSpace:ui.space&&ui.tab==='movs'?vSpMovs:{cuentas:vCuentas, cuenta:vCuenta, espacios:vEspacios, spajustes:vSpAjustes, inicio:vInicio, movs:vMovs, resumen:vResumen, mas:vMas, mes:vMes, reflexion:vReflexion, metas:vMetas, deseos:vDeseos, ajustes:vAjustes, historial:vHistorial, ayuda:vAyuda, compartir:vCompartir, chancho:vChancho, granja:vGranja, deudas:vDeudas}[ui.tab]||vInicio)();
   h+=`</div>`+nav();
   paint(h);
   if(ui.tab==='movs' && !ui.space) fillTx();
@@ -1608,7 +1609,7 @@ function monthNav(){
 function vInicio(){
   const ym=ui.month, st=stats(ym), m=st.m, t=todayStr(), isCur=ym===ymOf(t);
   if(!MY) pigShieldCheck();
-  let h=streakChip()+eveningCard()+(MY?'':loanReminders())+badDatesCard()+weekCard();
+  let h=streakChip()+eveningCard()+(MY?'':loanReminders())+debtsCard()+badDatesCard()+weekCard();
   if(isQ()) h+=qTop(); else {
   if(!m.setup){
     const prev=addMonth(ym,-1), pm=S.months[prev];
@@ -1688,6 +1689,11 @@ function txRow(t,ctx,grouped){
   if(typeof ctx!=='string') ctx=ui.tab==='movs'&&ui.accF&&ui.accF!=='__none'?ui.accF:'';
   const a=accById(t.acc), pkx=a&&t.pk?pocketById(a,t.pk):null, an=a?' · '+esc(a.name)+(pkx?' › '+(pkx.emoji||'👛')+' '+esc(pkx.name):''):'';
   const row=(ic,bg,title,subt,amt,cls)=>`<div class="tx" data-a="edit" data-id="${t.id}"><div class="dot" style="background:${bg}">${ic}</div><div class="grow"><div class="ell"><b class="sm">${title}</b></div><div class="xs mut ell">${grouped===true?'':`<b style="font-weight:700">${shortDay(t.date)}</b> · `}${subt}${t.gmf?' · 4x1000 '+fmt(t.gmf):''}</div></div><span class="amt ${cls}">${amt}</span></div>`;
+  if(t.debtId){ const D=(S.debts||[]).find(x=>x.id===t.debtId), who=esc(D?D.who:'alguien'), toA=accById(t.to);
+    if(t.type==='out') return row('🤝','var(--card2)', 'Le prestaste a '+who, 'Préstamo · cuenta como gasto'+an, '-'+fmt(t.amount), '');
+    if(t.type==='in') return row('💵','var(--acc2)', who+' te pagó', 'Pago de lo que te debía'+an, '+'+fmt(t.amount), 'pos');
+    if(t.type==='dbi') return row('📥','var(--card2)', who+' te prestó', 'No es ingreso: es plata que debes'+(toA?' · '+esc(toA.name):''), '+'+fmt(t.amount), 'mut');
+    if(t.type==='dbp') return row('📤','var(--card2)', 'Le pagaste a '+who, 'Pago de tu deuda · no es gasto'+an, '−'+fmt(t.amount), 'mut'); }
   if(t.type==='tr'){ const to=accById(t.to), cash=to&&to.type==='efe'&&a&&a.type!=='efe', dep=a&&a.type==='efe'&&to&&to.type!=='efe';
     const ic=cash?'🏧':dep?'🏦':'↔️', ttl=esc(t.note)||(to&&to.type==='cre'?'Pago de tarjeta':cash?'Retiro de efectivo':dep?'Efectivo guardado en cuenta':'Movimiento entre cuentas');
     // Visto desde una cuenta: se ve si la plata salió (−) o entró (+)
@@ -1819,6 +1825,75 @@ function vResumen2(){
 }
 
 /* ---------- MÁS ---------- */
+/* ---------- DEUDAS: "Me deben" y "Yo debo" ----------
+   Regla de Camilo: lo que prestas se descuenta YA, como gasto (Extras › Préstamos), porque mucha gente no paga.
+   Si te pagan, vuelve a sumar (ingreso). Lo que te prestan NO es ingreso (es plata que debes) y pagarlo NO es gasto. */
+const DEBT_HOW={plata:'💵 Plata',favor:'🤝 Un favor o trabajo',cosa:'🎁 Una cosa',nose:'🤷 Por definir'};
+const DEBT_END={paid:'✅ Pagada',favor:'🤝 Pagada con favor o cosa',lost:'🙅 No pagó',forgiven:'💝 Perdonada'};
+const debtsAll = () => S.debts||(S.debts=[]);
+const debtPaid = D => S.tx.filter(t=>t.debtId===D.id&&(D.dir==='me'?t.type==='in':t.type==='dbp')).reduce((a,t)=>a+t.amount,0);
+const debtLeft = D => Math.max(0,(D.amount||0)-debtPaid(D));
+const debtOpen = D => !D.status||D.status==='open';
+const personKey = w => String(w||'').trim().toLowerCase();
+function debtHist(D){ const L=debtsAll().filter(x=>x.dir===D.dir&&personKey(x.who)===personKey(D.who)); const c=L.filter(x=>!debtOpen(x));
+  return {n:L.length, paid:c.filter(x=>x.status==='paid'||x.status==='favor').length, late:c.filter(x=>(x.status==='paid'||x.status==='favor')&&x.due&&x.closedAt>x.due).length, lost:c.filter(x=>x.status==='lost').length}; }
+function debtsCard(){
+  const t=todayStr(), L=debtsAll().filter(D=>debtOpen(D)&&D.due&&D.due<=addDays(t,1)).sort((a,b)=>a.due<b.due?-1:1);
+  if(!L.length) return '';
+  const line=D=>{ const late=D.due<t, when=D.due===t?'hoy':D.due===addDays(t,1)?'mañana':'el '+shortDay(D.due); return D.dir==='me'?`<b>${esc(D.who)}</b> quedó de pagarte ${fmt(debtLeft(D))} ${late?'(era '+when+')':when}`:`Te toca pagarle ${fmt(debtLeft(D))} a <b>${esc(D.who)}</b> ${late?'(era '+when+')':when}`; };
+  return `<div class="card hi" data-a="go" data-t="deudas" style="cursor:pointer"><b>📒 Deudas</b>${L.slice(0,3).map(D=>`<div class="sm" style="margin-top:4px">${line(D)}</div>`).join('')}${L.length>3?`<div class="xs mut">y ${L.length-3} más</div>`:''}</div>`;
+}
+function debtItem(D){ const left=debtLeft(D), paid=debtPaid(D), t=todayStr(), late=debtOpen(D)&&D.due&&D.due<t, pct=D.amount?Math.min(100,paid/D.amount*100):0;
+  return `<div class="li" data-a="debtView" data-id="${D.id}" style="cursor:pointer;align-items:flex-start"><span style="font-size:1.4rem">${D.dir==='me'?'🫴':'🫳'}</span><span class="grow"><b>${esc(D.who)}</b>
+    <div class="xs mut">${D.note?esc(D.note)+' · ':''}${DEBT_HOW[D.how||'nose']}${D.due&&debtOpen(D)?` · <span style="${late?'color:var(--bad);font-weight:800':''}">${late?'venció':'paga'} ${shortDay(D.due)}</span>`:''}${!debtOpen(D)?' · '+DEBT_END[D.status]:''}</div>
+    ${debtOpen(D)&&paid?`<div class="bar" style="height:6px;margin-top:6px"><i style="width:${pct}%;background:var(--acc)"></i></div><div class="xs mut">Abonó ${fmt(paid)} de ${fmt(D.amount)}</div>`:''}</span>
+    <b class="${debtOpen(D)?'':'mut'}" style="white-space:nowrap">${fmt(debtOpen(D)?left:D.amount)}</b></div>`; }
+function vDeudas(){
+  const L=debtsAll(), me=L.filter(D=>D.dir==='me'&&debtOpen(D)), yo=L.filter(D=>D.dir==='yo'&&debtOpen(D)), cl=L.filter(D=>!debtOpen(D));
+  const tab=ui.debtTab||'me', sum=a=>a.reduce((x,D)=>x+debtLeft(D),0);
+  const list=(tab==='me'?me:tab==='yo'?yo:cl).slice().sort((a,b)=>tab==='closed'?((b.closedAt||'')>(a.closedAt||'')?1:-1):((a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:(b.date>a.date?1:-1)));
+  let h=`<div class="grid2"><div class="card" style="margin:0;text-align:center"><div class="xs mut">🫴 Te deben</div><b style="font-size:1.3rem">${fmt(sum(me))}</b><div class="xs mut">${me.length} deuda${me.length===1?'':'s'}</div></div>
+    <div class="card" style="margin:0;text-align:center"><div class="xs mut">🫳 Debes</div><b style="font-size:1.3rem">${fmt(sum(yo))}</b><div class="xs mut">${yo.length} deuda${yo.length===1?'':'s'}</div></div></div>
+    <div class="grid2" style="margin:12px 0"><button class="btn sm" data-a="debtNew" data-d="me">＋ Alguien me debe</button><button class="btn ghost sm" data-a="debtNew" data-d="yo">＋ Yo le debo</button></div>
+    <div class="chips" style="margin-bottom:8px"><button class="chip ${tab==='me'?'on':''}" data-a="debtTab" data-v="me">Me deben (${me.length})</button><button class="chip ${tab==='yo'?'on':''}" data-a="debtTab" data-v="yo">Yo debo (${yo.length})</button><button class="chip ${tab==='closed'?'on':''}" data-a="debtTab" data-v="closed">Cerradas (${cl.length})</button></div>
+    <div class="card">${list.length?list.map(debtItem).join(''):`<div class="empty"><i>📒</i>${tab==='me'?'Nadie te debe nada por ahora.':tab==='yo'?'No le debes a nadie. ¡Bien!':'Aquí quedan las deudas que ya se cerraron.'}</div>`}</div>
+    <p class="xs mut" style="margin:6px 4px">🫴 Lo que prestas se descuenta de una vez como gasto (Extras › Préstamos): si no te pagan, tus cuentas ya están bien. Si te pagan, la plata vuelve a sumar.<br>🫳 Lo que te prestan llega a tu cuenta pero no es ingreso, y pagarlo no es gasto.</p>`;
+  return h;
+}
+function mDebt(d){ const f=d, me=f.dir==='me', pa=personalAccs().filter(a=>a.type!=='cre'&&!a.noCount), names=[...new Set(debtsAll().map(x=>x.who).filter(Boolean))];
+  return `<div class="between" style="margin-bottom:10px"><h2>${f.id?'Editar deuda':me?'🫴 Alguien me debe':'🫳 Yo le debo'}</h2><button class="ib" data-a="closeModal">✕</button></div>
+    <label class="l">${me?'¿Quién te debe?':'¿A quién le debes?'}</label><input class="f" id="dWho" list="dWhoL" maxlength="40" value="${esc(f.who||'')}" placeholder="Nombre"><datalist id="dWhoL">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <label class="l">¿Cuánto?</label><input class="f money" id="dAmt" data-money inputmode="numeric" placeholder="$ 0" value="${fmtIn(f.amount)}">
+    <div class="grid2"><div><label class="l">Fecha</label><input class="f" id="dDate" type="date" value="${f.date||defDate()}"></div><div><label class="l">${me?'Quedó de pagar el':'Pagas el'} <span class="mut">(opcional)</span></label><input class="f" id="dDue" type="date" value="${f.due||''}"></div></div>
+    <label class="l">¿Para qué? <span class="mut">(opcional)</span></label><input class="f" id="dNote" maxlength="60" value="${esc(f.note||'')}" placeholder="${me?'Ej: el almuerzo, pasajes…':'Ej: arreglo del celular…'}">
+    <label class="l">¿Cómo ${me?'te va a pagar':'vas a pagar'}?</label><div class="chips">${Object.entries(DEBT_HOW).map(([k,l])=>`<button class="chip ${(f.how||'plata')===k?'on':''}" data-a="debtHow" data-v="${k}">${l}</button>`).join('')}</div>
+    ${f.id?'':`<label class="l">${me?'¿De dónde salió la plata?':'¿A qué cuenta te llegó?'}</label><div class="chips">${pa.map(a=>`<button class="chip ${f.acc===a.id?'on':''}" data-a="debtAcc" data-v="${a.id}"><span class="bdot" style="background:${bankBy(a.bank).c}"></span>${esc(accLabel(a))}</button>`).join('')}<button class="chip ${f.acc==='__old'?'on':''}" data-a="debtAcc" data-v="__old">🕰️ Es de antes${me?', ya la descontaste':''}</button>${me?`<button class="chip ${f.acc==='__none'?'on':''}" data-a="debtAcc" data-v="__none">Sin cuenta</button>`:''}</div>
+    <p class="xs mut" style="margin-top:6px">${me?(f.acc==='__old'?'Solo se anota la deuda; no se descuenta nada.':'Se descuenta ya como gasto en Extras › Préstamos. Si te pagan, vuelve a sumar.'):(f.acc==='__old'?'Solo se anota la deuda; tus cuentas no cambian.':'Llega a tu cuenta pero no cuenta como ingreso.')}</p>`}
+    <button class="btn full" data-a="debtSave" style="margin-top:14px">${f.id?'Guardar cambios':'Anotar'}</button>`; }
+function mDebtView(d){ const D=debtsAll().find(x=>x.id===d.id); if(!D) return '';
+  const me=D.dir==='me', paid=debtPaid(D), left=debtLeft(D), op=debtOpen(D), hs=debtHist(D), pays=S.tx.filter(t=>t.debtId===D.id&&(me?t.type==='in':t.type==='dbp')).sort((a,b)=>a.date<b.date?-1:1);
+  const b=(a,l,x='')=>`<button class="btn ${x||'ghost'} sm" data-a="${a}" data-id="${D.id}">${l}</button>`;
+  return `<div class="between" style="margin-bottom:10px"><h2>${me?'🫴':'🫳'} ${esc(D.who)}</h2><button class="ib" data-a="closeModal">✕</button></div>
+    <div class="card" style="margin:0 0 10px;text-align:center"><div class="xs mut">${me?(op?'Te debe':'Te debía'):(op?'Le debes':'Le debías')}</div><b style="font-size:1.7rem">${fmt(op?left:D.amount)}</b>
+      ${paid?`<div class="bar" style="height:7px;margin:8px 0 4px"><i style="width:${Math.min(100,paid/D.amount*100)}%;background:var(--acc)"></i></div><div class="xs mut">${me?'Te ha pagado':'Le has pagado'} ${fmt(paid)} de ${fmt(D.amount)}</div>`:''}
+      <div class="xs mut" style="margin-top:6px">${shortDay(D.date)}${D.note?' · '+esc(D.note):''} · ${DEBT_HOW[D.how||'nose']}${D.due?' · '+(me?'quedó de pagar':'pagas')+' '+shortDay(D.due):''}</div>
+      ${!op?`<div class="sm" style="margin-top:6px"><b>${DEBT_END[D.status]}</b>${D.closedAt?' · '+shortDay(D.closedAt):''}</div>`:''}</div>
+    ${pays.length?`<div class="xs mut" style="font-weight:800;margin:4px 0">Pagos</div>${pays.map(t=>`<div class="li"><span class="grow sm">${shortDay(t.date)}${accById(t.acc)?' · '+esc(accById(t.acc).name):''}</span><b class="sm">${fmt(t.amount)}</b></div>`).join('')}`:''}
+    ${hs.n>1?`<p class="xs mut" style="margin:8px 0">Historial con ${esc(D.who)}: ${hs.n} ${me?'préstamos':'deudas'} · ${hs.paid} pagad${hs.paid===1?'a':'as'}${hs.late?' ('+hs.late+' tarde)':''}${hs.lost?' · '+hs.lost+' sin pagar':''}</p>`:''}
+    ${op?`<div class="grid2" style="margin-top:10px">${b('debtPayOpen',me?'💵 Me pagó / abonó':'💵 Le pagué / aboné','')}${b('debtClose',me?'🤝 Me pagó con favor':'🤝 Le pagué con favor','')}</div>
+      <div class="grid2" style="margin-top:8px">${me?b('debtLost','🙅 No me pagó'):''}${b('debtForgive',me?'💝 Se lo perdoné':'💝 Me lo perdonó')}</div>`
+      :`<div class="grid2" style="margin-top:10px">${b('debtReopen','↩️ Reabrir')}</div>`}
+    <div class="grid2" style="margin-top:8px">${b('debtEdit','✏️ Editar')}${b('debtDel','🗑️ Borrar')}</div>`; }
+function mDebtPay(d){ const D=debtsAll().find(x=>x.id===d.id); if(!D) return ''; const me=D.dir==='me', pa=personalAccs().filter(a=>a.type!=='cre'&&!a.noCount);
+  return `<div class="between" style="margin-bottom:10px"><h2>💵 ${me?esc(D.who)+' te pagó':'Le pagaste a '+esc(D.who)}</h2><button class="ib" data-a="closeModal">✕</button></div>
+    <label class="l">¿Cuánto? <span class="mut">(falta ${fmt(debtLeft(D))})</span></label><input class="f money" id="pAmt" data-money inputmode="numeric" value="${fmtIn(d.amount??debtLeft(D))}">
+    <label class="l">Fecha</label><input class="f" id="pDate" type="date" value="${d.date||defDate()}">
+    <label class="l">${me?'¿A qué cuenta llegó?':'¿De qué cuenta salió?'}</label><div class="chips">${pa.map(a=>`<button class="chip ${d.acc===a.id?'on':''}" data-a="debtPAcc" data-v="${a.id}"><span class="bdot" style="background:${bankBy(a.bank).c}"></span>${esc(accLabel(a))}</button>`).join('')}<button class="chip ${d.acc==='__none'?'on':''}" data-a="debtPAcc" data-v="__none">Sin cuenta</button></div>
+    <p class="xs mut" style="margin-top:6px">${me?'Vuelve a sumar a tu plata.':'Sale de tu cuenta, pero no cuenta como gasto (ya lo gastaste cuando usaste la plata).'}</p>
+    <button class="btn full" data-a="debtPay" style="margin-top:14px">Guardar pago</button>`; }
+function readDebt(){ const f=ui.modal&&ui.modal.data; if(!f) return; const g=id=>{ const e=document.getElementById(id); return e?e.value:undefined; };
+  if(ui.modal.kind==='debt'){ const w=g('dWho'); if(w!==undefined){ f.who=w; f.amount=parseAmt(g('dAmt')); f.date=g('dDate'); f.due=g('dDue'); f.note=g('dNote'); } }
+  if(ui.modal.kind==='debtpay'){ const a=g('pAmt'); if(a!==undefined){ f.amount=parseAmt(a); f.date=g('pDate'); } } }
 function vMas(){
   const it=(t,i,b,s)=>`<button data-a="go" data-t="${t}"><i>${i}</i><div class="grow"><b>${b}</b><span class="xs mut">${s}</span></div><span class="mut">›</span></button>`;
   const w=S.wishes.filter(x=>x.status==='wait').length;
@@ -1841,6 +1916,8 @@ function vMas(){
     ${cuadreAccs().length?`<button data-a="cuadre"><i>🏦</i><div class="grow"><b>Cuadrar con el banco</b><span class="xs mut">Pon lo que tienes y te digo cuánto gastaste sin anotar</span></div><span class="mut">›</span></button>`:''}
     </div><div class="card menu">
     ${it('cuentas','💳','Cuentas y tarjetas','Saldos, tarjetas de crédito y mover plata')}
+    ${(()=>{ const L=debtsAll().filter(debtOpen), me=L.filter(D=>D.dir==='me').reduce((a,D)=>a+debtLeft(D),0), yo=L.filter(D=>D.dir==='yo').reduce((a,D)=>a+debtLeft(D),0);
+      return it('deudas','📒','Deudas',L.length?[me?'Te deben '+fmt(me):'',yo?'Debes '+fmt(yo):''].filter(Boolean).join(' · '):'Quién te debe y a quién le debes'); })()}
     ${it('espacios','👥','Espacios compartidos','Plata de la casa en pareja o en grupo')}
     ${it('compartir','💞','Compartir mis finanzas','Códigos, permisos e historial'+(shs.length?' · '+shs.length+' persona'+(shs.length>1?'s':''):''))}
     ${it('mes','🗓️','Planear el mes','Ingresos, gastos fijos, ahorro y presupuestos')}
@@ -2026,6 +2103,7 @@ function vAyuda(){
   <div class="card"><h3>👛 Bolsillos</h3><p class="sm">Si en una cuenta separas plata para cosas distintas (la casa, la moto, el ahorro), entra a la cuenta y toca <b>Crear</b> en Bolsillos. Lo que no está en ningún bolsillo queda en la <b>cuenta principal</b>, como en Nu o Nequi: si pasas 17.000 a un bolsillo, la principal baja 17.000 y el bolsillo queda con 17.000; el total no cambia. Al anotar un gasto o un ingreso eliges de qué bolsillo sale o a cuál llega. Pasar plata entre bolsillos no es gasto ni paga 4×1000, y el saldo de la cuenta no cambia. Un bolsillo ligado a Casa se elige solo al anotar gastos de la casa, y "Usar lo de mis cuentas" en la quincena no cuenta lo guardado en bolsillos. Si borras un bolsillo, su plata vuelve a la cuenta principal.</p></div>
   <div class="card"><h3>🤝 Sacar prestado de la casa</h3><p class="sm">Si entre los dos acuerdan sacar plata del fondo para algo personal, en Casa toca <b>🤝 Sacar prestado</b>: pon cuánto, para qué y, si quieres, para cuándo lo repones. El fondo baja mientras se debe, los dos ven "Le deben a la casa" y en tu Inicio aparece un recordatorio hasta que lo repongas. Con <b>Reponer</b> lo devuelves todo o por partes. Sacarlo y reponerlo no cuenta como gasto ni como ingreso tuyo; lo que compres con esa plata sí lo anotas como gasto normal.</p></div>
   <div class="card"><h3>💸 Préstamos entre ustedes</h3><p class="sm">En Casa, <b>💸 Préstamo entre los dos</b> anota cuando uno le presta al otro: quién presta, a quién, para qué y para cuándo. Los dos ven quién le debe a quién, a cada uno le sale el recordatorio en Inicio y con <b>Pagar</b> / <b>Me pagó</b> se abona. No toca el fondo de la casa. Para llevar préstamos con otra persona (un amigo, un familiar), crea otro espacio compartido con esa persona, por ejemplo "Préstamos con Juan".</p></div>
+  <div class="card"><h3>📒 Deudas</h3><p class="sm">En Más › Deudas anotas quién te debe y a quién le debes. Cuando prestas, la plata se descuenta de una vez como gasto (Extras › Préstamos), porque no siempre la pagan: así tus cuentas nunca quedan infladas. Si te pagan (todo o por abonos), vuelve a sumar. Si no pagan, o pagan con un favor, cierras la deuda y queda en el historial de esa persona. Lo que te prestan a ti llega a tu cuenta pero no es ingreso, y pagarlo no es gasto. Si la fecha acordada llega, te aparece un aviso en Inicio.</p></div>
   <div class="card"><h3>🐷 Tu cerdito</h3><p class="sm">Arriba en Inicio vive tu cerdito. Cada día que anotas algo (aunque sea "No gasté nada") lo alimentas y ganas 🪙 1 moneda; cada semana completa de racha te da 7 monedas extra, y algunos días hay regalitos. Con las monedas le compras disfraces en la tienda (toca "Tienda") y escudos que cuidan tu racha si un día se te olvida. Crece con los días anotados y nunca se fija en cuánto gastas: solo en que anotes. Tócalo para hacerle cariños. Cuando cumple 100 días anotados, si quieres, puede irse a vivir a la granja 🌾: te deja un recuerdo con lo que lograron juntos y llega un cerdito bebé. Monedas, disfraces y racha se quedan. Cada mes llega una colección especial de disfraces que dura ese mes y vuelve el año siguiente; lo que compres es tuyo para siempre (está en "Mi ropero"). Se apaga en Más.</p></div>
   <div class="card"><h3>⚡ Anotar en 3 toques</h3><p class="sm">Toca <b>+</b>, escribe el monto en el teclado y toca en qué fue (las categorías que más usas salen primero). Queda anotado con la fecha de hoy y tu cuenta principal. Lo que repites (como el pasaje) aparece en "De siempre": un toque y listo. Si se te pasó anotar, usa <b>🏦 Cuadrar con el banco</b>: pones lo que tienes y la app calcula lo que gastaste sin anotar. En Más puedes elegir el <b>modo sencillo</b> o el <b>detallado</b>, y prender o apagar la racha y el resumen semanal.</p></div>
   <div class="card"><h3>🎯 Metas de la casa</h3><p class="sm">En Casa, debajo del fondo, están las cartas de sus metas: con foto, nombre y barra de progreso. Deslízalas para pasar de una a otra y tócalas para voltearlas: atrás ven quién ha aportado, de dónde salió la plata, el ritmo por quincena y los últimos movimientos. Al aportar eligen si sale del fondo de la casa o de la plata de cada uno (incluso de un bolsillo). Al cumplirla, con "Usar la meta" anotan la compra pagada con esa plata.</p></div>
@@ -2611,6 +2689,9 @@ function renderModal(){
     <p class="sm"><b>1.</b> Escribe el código que te dieron.</p><input class="f" id="pjCode" inputmode="numeric" maxlength="6" placeholder="000000" value="${esc(d.code||'')}" style="font-size:1.6rem;letter-spacing:.3em;text-align:center">
     <p class="sm" style="margin-top:12px"><b>2.</b> Toca <b>Continuar</b>: se abre una ventana de Google Drive con los archivos que te compartieron. Toca <b>"Mi Kakeibo · Finanzas de …"</b> y luego <b>Seleccionar</b>. Solo se hace esta vez.</p>
     <button class="btn full" data-a="peerPick" style="margin-top:8px">Continuar</button>`;
+  else if(k==='debt') body=mDebt(d);
+  else if(k==='debtv') body=mDebtView(d);
+  else if(k==='debtpay') body=mDebtPay(d);
   else if(k==='pigmem'){ const m=d.preview?pigMemory():(pigState().farm.find(x=>x.id===d.id)); body=m?(d.preview?`<h2 style="margin-bottom:4px">¿${esc(m.name)} se va a la granja? 🌾</h2><p class="sm mut" style="margin-bottom:12px">Se va a vivir feliz con otros cerditos y podrás visitarlo cuando quieras. Llega un cerdito bebé para acompañarte. Tus monedas, disfraces, escudos y racha se quedan igual.</p>${memoCard(m)}
       <div class="grid2" style="margin-top:14px"><button class="btn ghost" data-a="closeModal">Todavía no</button><button class="btn" data-a="pigRetire">Sí, a la granja</button></div>`:`${memoCard(m)}<button class="btn ghost" style="width:100%;margin-top:12px" data-a="closeModal">Cerrar</button>`):''; }
   else if(k==='prompt') body=`<h2 style="margin-bottom:6px">${d.title}</h2>${d.text?`<p class="sm mut">${d.text}</p>`:''}
@@ -2668,6 +2749,7 @@ const A = {
   openMonth:d=>{ ui.month=d.m; ui.stack=[]; ui.tab='resumen'; render(); scrollTo(0,0); },
   add:()=>ui.space?openSpAdd():(S.settings.quickAdd===false?openAdd():openQuick()),
   edit:d=>{ const t=S.tx.find(x=>x.id===d.id);
+    if(t&&t.debtId&&(S.debts||[]).some(x=>x.id===t.debtId)){ openModal('debtv',{id:t.debtId}); return; }
     if(t&&t.type==='zero'){ if(confirm('¿Quitar "No gasté nada" de este día?')){ S.tx=S.tx.filter(x=>x.id!==t.id); save(); render(); } return; }
     if(t&&t.type==='pk'){ ask({title:'Movimiento entre bolsillos', text:'Mover '+fmt(t.amount)+' no cambió tu saldo. ¿Quieres deshacerlo? La plata vuelve a donde estaba.', ok:'Deshacer', danger:true, noInput:true}, ()=>{ S.tx=S.tx.filter(x=>x.id!==t.id); save(); closeModal(); render(); toast('Movimiento deshecho'); }); return; }
     if(t&&(t.type==='sp'||t.type==='slo'||t.type==='srp'||t.type==='plo'||t.type==='prp'||t.type==='sga'||t.type==='sgw'||t.type==='sre')){ const sp=Spaces.list().find(s=>Spaces.data(s.id).items.some(i=>i.id===t.spaceRef)); if(sp){ ui.space=sp.id; ui.stack=[]; ui.tab='inicio'; render(); A.spEdit({id:t.spaceRef}); } else toast('Este gasto es de un espacio compartido que ya no está en este celular'); return; } if(t&&t.type==='pay'){ ui.pform=JSON.parse(JSON.stringify(t)); ui.pform.ext=ui.pform.ext||{}; openModal('pay'); return; } if(t){ ui.form=Object.assign({},t); openModal('tx'); } },
@@ -2828,6 +2910,43 @@ const A = {
     if(h && h===(S.settings.adminH||ADMIN_H)){ try{ localStorage.setItem('mikakeibo.admin','1'); }catch(e){} render(); toast('🔑 Modo administrador activado'); } else toast('Ese código no funciona'); }),
   adminOff:()=>{ try{ localStorage.removeItem('mikakeibo.admin'); }catch(e){} if(ui.pigCol==='adm') ui.pigCol=null; ui.pigTry=null; render(); toast('Modo administrador desactivado'); },
   adminNew:()=>ask({title:'Cambiar mi código', text:'Escribe el código nuevo (mínimo 6 letras o números). El anterior deja de funcionar en tus dispositivos.', value:'', ok:'Guardar'}, async ()=>{ const v=normCode($('#pIn').value); if(v.length<6){ toast('Mínimo 6 letras o números'); return; } S.settings.adminH=await sha('mk:'+v); save(); closeModal(); toast('🔑 Código cambiado'); }),
+  debtTab:d=>{ ui.debtTab=d.v; render(); },
+  debtNew:d=>{ const da=defaultAcc(), pa=personalAccs().filter(a=>a.type!=='cre'&&!a.noCount); openModal('debt',{dir:d.d, how:'plata', acc:(pa.find(a=>a.id===da)||pa[0]||{}).id||'__old'}); },
+  debtHow:d=>{ readDebt(); ui.modal.data.how=d.v; renderModal(); },
+  debtAcc:d=>{ readDebt(); ui.modal.data.acc=d.v; renderModal(); },
+  debtSave:()=>{ readDebt(); const f=ui.modal.data, who=(f.who||'').trim();
+    if(!who){ toast('Escribe el nombre'); return; } if(!f.amount){ toast('Escribe cuánto'); return; } const date=f.date||defDate();
+    if(f.id){ const D=debtsAll().find(x=>x.id===f.id); if(!D) return; Object.assign(D,{who,amount:f.amount,date,due:f.due||'',note:(f.note||'').trim(),how:f.how||'plata'});
+      // el movimiento del préstamo sigue a la deuda
+      S.tx=S.tx.map(t=>t.debtId===D.id&&t.debtOrig?(()=>{ const n=Object.assign({},t,{amount:D.amount,date}); delete n.gmf; return n; })():t);
+      if(debtOpen(D)&&debtLeft(D)===0&&debtPaid(D)>0){ D.status='paid'; D.closedAt=todayStr(); }
+      save(); closeModal(); render(); toast('Deuda actualizada'); return; }
+    const id=uid(), D={id, dir:f.dir, who, amount:f.amount, date, due:f.due||'', note:(f.note||'').trim(), how:f.how||'plata', status:'open'};
+    debtsAll().push(D);
+    const acc=f.acc&&f.acc[0]!=='_'?f.acc:'';
+    if(f.dir==='me'&&f.acc!=='__old') S.tx.push({id:uid(), type:'out', amount:f.amount, cat:'ext', sub:'Préstamos', acc, date, note:'Préstamo a '+who, debtId:id, debtOrig:true, ts:Date.now()});
+    if(f.dir==='yo'&&acc) S.tx.push({id:uid(), type:'dbi', amount:f.amount, to:acc, date, note:'Préstamo de '+who, debtId:id, debtOrig:true, ts:Date.now()});
+    save(); closeModal(); ui.debtTab=f.dir; if(ui.tab!=='deudas') go('deudas'); else render();
+    toast(f.dir==='me'?(f.acc==='__old'?'📒 Anotado: '+who+' te debe '+fmt(f.amount):'📒 Anotado y descontado: '+who+' te debe '+fmt(f.amount)):'📒 Anotado: le debes '+fmt(f.amount)+' a '+who); },
+  debtView:d=>openModal('debtv',{id:d.id}),
+  debtEdit:d=>{ const D=debtsAll().find(x=>x.id===d.id); if(D) openModal('debt',Object.assign({},D)); },
+  debtPayOpen:d=>{ const D=debtsAll().find(x=>x.id===d.id); if(!D) return; const da=defaultAcc(), pa=personalAccs().filter(a=>a.type!=='cre'&&!a.noCount); openModal('debtpay',{id:D.id, acc:(pa.find(a=>a.id===da)||pa[0]||{}).id||'__none'}); },
+  debtPAcc:d=>{ readDebt(); ui.modal.data.acc=d.v; renderModal(); },
+  debtPay:()=>{ readDebt(); const f=ui.modal.data, D=debtsAll().find(x=>x.id===f.id); if(!D) return; if(!f.amount){ toast('Escribe cuánto'); return; }
+    const acc=f.acc&&f.acc[0]!=='_'?f.acc:'', me=D.dir==='me';
+    S.tx.push(Object.assign({id:uid(), amount:f.amount, date:f.date||defDate(), debtId:D.id, ts:Date.now()}, me?{type:'in', acc, note:'Pago de '+D.who}:{type:'dbp', acc, note:'Pago a '+D.who}));
+    const done=debtLeft(D)===0; if(done){ D.status='paid'; D.closedAt=f.date||todayStr(); }
+    save(); closeModal(); render(); if(done&&me) confetti();
+    toast(done?(me?'🎉 '+D.who+' ya te pagó todo':'✅ Ya le pagaste todo a '+D.who):'💵 Abono anotado · falta '+fmt(debtLeft(D))); },
+  debtClose:d=>{ const D=debtsAll().find(x=>x.id===d.id); if(!D) return; const me=D.dir==='me';
+    ask({title:me?'¿'+D.who+' te pagó con un favor o una cosa?':'¿Le pagaste con un favor o una cosa?', text:me?'La deuda se cierra. Lo prestado sigue contando como gasto, porque esa plata no vuelve.':'La deuda se cierra. Tus cuentas no cambian.', ok:'Sí, cerrarla', noInput:true}, ()=>{ D.status='favor'; D.closedAt=todayStr(); save(); closeModal(); render(); toast('🤝 Deuda cerrada'); }); },
+  debtLost:d=>{ const D=debtsAll().find(x=>x.id===d.id); if(!D) return;
+    ask({title:'¿'+D.who+' no te va a pagar?', text:'Se cierra como "No pagó" y queda en su historial. No pasa nada con tus cuentas: lo prestado ya estaba descontado.', ok:'Sí, cerrarla', noInput:true}, ()=>{ D.status='lost'; D.closedAt=todayStr(); save(); closeModal(); render(); toast('🙅 Cerrada. Ya estaba descontada, tus cuentas siguen bien'); }); },
+  debtForgive:d=>{ const D=debtsAll().find(x=>x.id===d.id); if(!D) return; const me=D.dir==='me';
+    ask({title:me?'¿Se lo perdonas a '+D.who+'?':'¿'+D.who+' te perdonó la deuda?', text:me?'Se cierra como perdonada. Lo prestado ya estaba descontado.':'Se cierra como perdonada. Tus cuentas no cambian.', ok:'Sí', noInput:true}, ()=>{ D.status='forgiven'; D.closedAt=todayStr(); save(); closeModal(); render(); toast('💝 Deuda cerrada'); }); },
+  debtReopen:d=>{ const D=debtsAll().find(x=>x.id===d.id); if(!D) return; D.status='open'; delete D.closedAt; save(); render(); renderModal(); toast('↩️ Deuda abierta otra vez'); },
+  debtDel:d=>{ const D=debtsAll().find(x=>x.id===d.id); if(!D) return; const n=S.tx.filter(t=>t.debtId===D.id).length;
+    ask({title:'¿Borrar esta deuda?', text:n?'También se borran sus '+n+' movimiento'+(n>1?'s':'')+' (el préstamo y los pagos), como si nunca hubieran pasado.':'Se borra la deuda.', ok:'Borrar', danger:true, noInput:true}, ()=>{ S.debts=debtsAll().filter(x=>x.id!==D.id); S.tx=S.tx.filter(t=>t.debtId!==D.id); save(); closeModal(); render(); toast('Deuda borrada'); }); },
   pigTog:()=>{ S.settings.pigOn=S.settings.pigOn===false; save(); render(); },
   celebTog:()=>{ S.settings.celebrate=S.settings.celebrate===false; save(); render(); if(S.settings.celebrate!==false){ const b=streak().n; celebrate(b-1,false); } },
   qkKey:d=>{ const f=ui.modal.data; let v=f.amt||''; if(d.k==='⌫') v=v.slice(0,-1); else if(v.length<10) v=(v+d.k).replace(/^0+/,''); f.amt=v; renderModal(); },
@@ -3291,7 +3410,7 @@ async function doBackup(){
 function doCsv(){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=[['Fecha','Tipo','Pilar','Subcategoría','Monto','Nota','Cómo fue','Cuenta'].join(';')];
-  [...S.tx].sort((a,b)=>a.date<b.date?-1:1).forEach(t=>rows.push([t.date,({zero:'Día sin gastos',sre:'Devolución de la casa',sga:'Aporte a meta de la casa',sgw:'Retiro de meta de la casa',plo:'Préstamo entre personas',prp:'Pago de préstamo entre personas',slo:'Préstamo de la casa',srp:'Reposición a la casa',pk:'Entre bolsillos',sob:'Ahorro del sobrante',sp:'Pago de la casa',pay:'Pago de nómina',in:'Ingreso extra',rin:'Ingreso del plan',tr:'Movimiento entre cuentas',fix:'Gasto fijo'})[t.type]||'Gasto',isOut(t)?catById(t.cat).name:'',t.sub||'',t.amount,t.note||'',moodById(t.mood)?.name||'',accLabel(accById(t.acc))].map(q).join(';')));
+  [...S.tx].sort((a,b)=>a.date<b.date?-1:1).forEach(t=>rows.push([t.date,({dbi:'Préstamo que te hicieron',dbp:'Pago de una deuda tuya',zero:'Día sin gastos',sre:'Devolución de la casa',sga:'Aporte a meta de la casa',sgw:'Retiro de meta de la casa',plo:'Préstamo entre personas',prp:'Pago de préstamo entre personas',slo:'Préstamo de la casa',srp:'Reposición a la casa',pk:'Entre bolsillos',sob:'Ahorro del sobrante',sp:'Pago de la casa',pay:'Pago de nómina',in:'Ingreso extra',rin:'Ingreso del plan',tr:'Movimiento entre cuentas',fix:'Gasto fijo'})[t.type]||'Gasto',isOut(t)?catById(t.cat).name:'',t.sub||'',t.amount,t.note||'',moodById(t.mood)?.name||'',accLabel(accById(t.acc))].map(q).join(';')));
   shareOrDownload(new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv'}),fileName('csv'));
 }
 $('#fileIn').addEventListener('change',async e=>{
@@ -3337,7 +3456,7 @@ function mergeData(L,R){
   const st=pick(L.settings,R.settings)||{};
   const out={v:1, created:[L.created,R.created].filter(Boolean).sort()[0]||todayStr(),
     settings:Object.assign({}, st, {pin:(L.settings||{}).pin||null, lastBackup:(L.settings||{}).lastBackup||null}),
-    months, tx:col('tx','t:'), goals:col('goals','g:'), wishes:col('wishes','w:'), accounts:col('accounts','a:'), del};
+    months, tx:col('tx','t:'), goals:col('goals','g:'), wishes:col('wishes','w:'), accounts:col('accounts','a:'), debts:col('debts','d:'), del};
   return migrate(JSON.parse(JSON.stringify(out)));
 }
 function redirectUri(){ return location.origin+location.pathname.replace(/index\.html$/,''); }
