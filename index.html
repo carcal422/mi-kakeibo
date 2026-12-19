@@ -324,7 +324,7 @@ svg text{fill:var(--mut);font-size:9px}
    Todo se guarda solo en este dispositivo (localStorage).
    ========================================================= */
 const KEY = 'mikakeibo.v1';
-const APP_VERSION = '8.25.2';
+const APP_VERSION = '8.26.0';
 const TOUR=[
   {e:'👋',t:'Bienvenido a Mi Kakeibo',p:'Es el método japonés para controlar la plata: anotar cada gasto, darte cuenta en qué se va y decidir mejor. Sin anuncios y funciona sin internet.'},
   {e:'🗓️',t:'1. Planea',p:'Escribe tus gastos fijos (arriendo, servicios…) y cuánto quieres ahorrar. ¿Te pagan cada 15 días? Activa <b>Quincenal</b> en Más › Ajustes y anota cada pago apenas llegue.'},
@@ -542,7 +542,7 @@ const ATYPES = {deb:{n:'Débito / ahorros', s:'Débito', e:'💳'}, cre:{n:'Cré
 const bankBy = id => BANKS.find(b=>b.id===id) || BANKS[BANKS.length-1];
 const isOut = t => !t.type || t.type==='out';
 // Movimientos que pasan plata de una cuenta a otra sin ser gasto ni ingreso: entre cuentas, préstamo de la casa y reposición
-const isMove = t => t.type==='tr' || t.type==='slo' || t.type==='srp' || t.type==='plo' || t.type==='prp' || t.type==='sga' || t.type==='sgw' || t.type==='sre' || t.type==='dbi' || t.type==='dbp';
+const isMove = t => t.type==='tr' || t.type==='slo' || t.type==='srp' || t.type==='plo' || t.type==='prp' || t.type==='sga' || t.type==='sgw' || t.type==='sre' || t.type==='dbi' || t.type==='dbp' || t.type==='adj';
 const accById = id => id ? S.accounts.find(a=>a.id===id) : null;
 const activeAccs = () => S.accounts.filter(a=>!a.archived).map((a,i)=>[a,i]).sort((x,y)=>((x[0].order??1e6+x[1])-(y[0].order??1e6+y[1]))).map(x=>x[0]);
 const accLabel = a => a ? a.name+(a.last4?' ••'+a.last4:'') : '';
@@ -581,16 +581,19 @@ const inPockets = a => pocketsOf(a).reduce((s,p)=>s+pocketBal(a,p.id),0);
 const mainBal = a => accBal(a) - inPockets(a);
 const pocketById = (a,id) => pocketsOf(a).find(p=>p.id===id);
 function calcGmf(t){
-  if(!t.acc || !isDebit(t)) return 0;
+  if(!t.acc || !isDebit(t) || t.type==='adj') return 0;
   const a=accById(t.acc); if(!a || !(a.type==='deb'||a.type==='bil') || !a.gmf || !a.gmfFrom || t.date<a.gmfFrom) return 0;
   if(isMove(t)){ const to=accById(t.to); if(to && to.bank===a.bank && to.type!=='efe') return 0; } // entre cuentas del mismo banco (o bolsillos de la misma cuenta) no se cobra
   if(a.gmf==='paga') return Math.round(t.amount*4/1000);
   const lim=(a.gmf==='bajo'?65:350)*uvtOf(+t.date.slice(0,4)), ym=t.date.slice(0,7);
-  let prev=0; for(const x of S.tx) if(x!==t && x.acc===a.id && isDebit(x) && x.date.slice(0,7)===ym && (x.date<t.date || (x.date===t.date && (x.ts||0)<(t.ts||0)))) prev+=x.amount;
+  let prev=0; for(const x of S.tx) if(x!==t && x.acc===a.id && isDebit(x) && x.type!=='adj' && x.date.slice(0,7)===ym && (x.date<t.date || (x.date===t.date && (x.ts||0)<(t.ts||0)))) prev+=x.amount;
   const exceso=Math.max(0,prev+t.amount-lim)-Math.max(0,prev-lim);
   return Math.round(exceso*4/1000);
 }
 function accBal(a){ const f=accFlow(a.id); return a.type==='cre' ? (a.start||0)-f : (a.start||0)+f; }
+// Corrige el saldo con un movimiento visible "Corrección de saldo" (no es gasto ni ingreso). Devuelve false si ya cuadraba.
+function addAdj(a,v){ const cur=a.type==='cre'?Math.max(0,accBal(a)):accBal(a), delta=Math.round(v-cur); if(!delta) return false;
+  const up=a.type==='cre'?delta<0:delta>0; S.tx.push(Object.assign({id:uid(), type:'adj', amount:Math.abs(delta), date:todayStr(), note:'Corrección de saldo', oldBal:cur, newBal:v, by:myEmail()||'', ts:Date.now()}, up?{to:a.id}:{acc:a.id})); return true; }
 function startFor(type,id,shown){ const f=accFlow(id); return type==='cre' ? shown+f : shown-f; }
 // Uso de cada cuenta: p = para mis gastos personales; sp = espacios compartidos para los que se usa (ej: Casa)
 const accUse = a => (a && a.use) || {p:true, sp:[]};
@@ -1080,7 +1083,8 @@ function spStats(d,ym){
   const lo=it.filter(x=>x.kind==='lo'), rp=it.filter(x=>x.kind==='rp');
   // a las metas: lo que se aparta del fondo lo baja; lo que se devuelve al fondo lo sube
   const aMeta=sum(it.filter(x=>x.kind==='ma'&&x.src==='fund')), deMeta=sum(it.filter(x=>x.kind==='mw'&&x.to==='fund'));
-  const inicial=sum(ini), prestado=sum(lo)-sum(rp), fondo=inicial+sum(ap)-sum(g.filter(x=>x.paidBy==='fund'))-sum(re)-prestado-aMeta+deMeta;
+  const aj=it.filter(x=>x.kind==='aj'), ajuste=sum(aj.filter(x=>x.dir==='+'))-sum(aj.filter(x=>x.dir!=='+'));
+  const inicial=sum(ini), prestado=sum(lo)-sum(rp), fondo=inicial+sum(ap)-sum(g.filter(x=>x.paidBy==='fund'))-sum(re)-prestado-aMeta+deMeta+ajuste;
   const mem=spMembers(d), totAp=sum(ap);
   const pctOf=e=>{ const v=Number(d.meta.split[e]); return isFinite(v)&&v>0?v:100/Math.max(1,mem.length); };
   const pctSum=mem.reduce((a,m)=>a+pctOf(m.email),0)||1, deLosDos=sum(ap.filter(x=>x.who==='__all'));
@@ -1095,6 +1099,7 @@ function spaceSwitch(){
   return `<div class="chips scroll" style="margin-bottom:10px"><button class="chip ${!ui.space&&!ui.peer?'on':''}" data-a="space" data-id="">👤 ${P.length?'Yo':'Personal'}</button>${L.map(s=>`<button class="chip ${ui.space===s.id?'on':''}" data-a="space" data-id="${esc(s.id)}">${esc(s.emoji||'🏠')} ${esc(s.name)}</button>`).join('')}${P.map(p=>`<button class="chip ${ui.peer===p.id?'on':''}" data-a="peer" data-id="${esc(p.id)}">💞 ${esc(p.name||'Compartido')}</button>`).join('')}</div>`;
 }
 function spRow(x,d){
+  if(x.kind==='aj') return `<div class="tx" data-a="spAdjView" data-id="${x.id}"><div class="dot" style="background:var(--card2)">🔧</div><div class="grow"><b class="sm">Corrección del fondo</b><div class="xs mut ell">${x.by===myEmail()?'Tú':esc(spName(d,x.by))} · quedó en ${fmt(x.newBal||0)} · 🔒</div></div><span class="amt mut">${x.dir==='+'?'+':'−'}${fmt(x.amount)}</span></div>`;
   if(x.kind==='ini') return `<div class="tx" data-a="spEdit" data-id="${x.id}"><div class="dot" style="background:var(--acc2)">🏁</div><div class="grow"><b class="sm">Saldo inicial del fondo</b><div class="xs mut ell">${esc(x.note||'Lo que ya tenían, de los dos')}</div></div><span class="amt pos">+${fmt(x.amount)}</span></div>`;
   if(x.kind==='ap') return `<div class="tx" data-a="spEdit" data-id="${x.id}"><div class="dot" style="background:var(--acc2)">💰</div><div class="grow"><b class="sm">${x.who==='__all'?'👥 Aporte de los dos':x.who===myEmail()?'Tu aporte':'Aporte de '+esc(spName(d,x.who))}</b><div class="xs mut ell">${esc(x.note||'Al fondo común')}</div></div><span class="amt pos">+${fmt(x.amount)}</span></div>`;
   if(x.kind==='mg') return '';
@@ -1120,6 +1125,7 @@ function vSpace(){
     <div class="big ${st.fondo<0?'neg':''}">${fmt(st.fondo)}</div>
     <div class="kpis" style="grid-template-columns:1fr 1fr"><div><span>Aportado en ${mname}</span><b>${fmt(st.apMes)}</b></div><div><span>Gastado en ${mname}</span><b>${fmt(st.gastoMes)}</b></div></div>
     <div class="grid2" style="margin-top:12px"><button class="btn" data-a="spAdd" data-k="g">− Anotar gasto</button><button class="btn ghost" data-a="spAdd" data-k="ap">+ Anotar aporte</button></div>
+    <div style="text-align:center;margin-top:8px"><button class="link sm" data-a="spCuadre">🏦 ¿No cuadra? Cuadrar con lo que hay de verdad</button></div>
     <div class="grid2" style="margin-top:8px"><button class="btn ghost sm" data-a="spAdd" data-k="lo">🤝 Sacar prestado de la casa</button>${spMembers(d).length>1?`<button class="btn ghost sm" data-a="spAdd" data-k="pl">💸 Préstamo entre ${spMembers(d).length>2?'nosotros':'los dos'}</button>`:''}</div>
     ${st.prestado>0?`<div class="xs" style="margin-top:8px">🤝 Además hay ${fmt(st.prestado)} prestados que van a volver al fondo</div>`:''}
     ${st.inicial?`<div class="xs" style="margin-top:8px">🏁 Incluye ${fmt(st.inicial)} de saldo inicial (de los dos) · <button class="link xs" data-a="spIniEdit">Editar</button></div>`:''}
@@ -1699,6 +1705,8 @@ function txRow(t,ctx,grouped){
   if(typeof ctx!=='string') ctx=ui.tab==='movs'&&ui.accF&&ui.accF!=='__none'?ui.accF:'';
   const a=accById(t.acc), pkx=a&&t.pk?pocketById(a,t.pk):null, an=a?' · '+esc(a.name)+(pkx?' › '+(pkx.emoji||'👛')+' '+esc(pkx.name):''):'';
   const row=(ic,bg,title,subt,amt,cls)=>`<div class="tx" data-a="edit" data-id="${t.id}"><div class="dot" style="background:${bg}">${ic}</div><div class="grow"><div class="ell"><b class="sm">${title}</b></div><div class="xs mut ell">${grouped===true?'':`<b style="font-weight:700">${shortDay(t.date)}</b> · `}${subt}${t.gmf?' · 4x1000 '+fmt(t.gmf):''}</div></div><span class="amt ${cls}">${amt}</span></div>`;
+  if(t.type==='adj'){ const ac=accById(t.acc||t.to), up=!!t.to;
+    return row('🔧','var(--card2)','Corrección de saldo',`${ac?esc(ac.name)+' · ':''}${ac&&ac.type==='cre'?(up?'deuda bajó':'deuda subió'):(up?'subió':'bajó')} a ${fmt(t.newBal||0)} · no es gasto ni ingreso · 🔒`,(up?'+':'−')+fmt(t.amount),'mut'); }
   if(t.debtId){ const D=(S.debts||[]).find(x=>x.id===t.debtId), who=esc(D?D.who:'alguien'), toA=accById(t.to);
     if(t.type==='out') return row('🤝','var(--card2)', 'Le prestaste a '+who, 'Préstamo · cuenta como gasto'+an, '-'+fmt(t.amount), '');
     if(t.type==='in') return row('💵','var(--acc2)', who+' te pagó', 'Pago de lo que te debía'+an, '+'+fmt(t.amount), 'pos');
@@ -1912,7 +1920,7 @@ function readDebt(){ const f=ui.modal&&ui.modal.data; if(!f) return; const g=id=
   if(ui.modal.kind==='debt'){ const w=g('dWho'); if(w!==undefined){ f.who=w; f.amount=parseAmt(g('dAmt')); f.date=g('dDate'); f.due=g('dDue'); f.note=g('dNote'); } }
   if(ui.modal.kind==='debtpay'){ const a=g('pAmt'); if(a!==undefined){ f.amount=parseAmt(a); f.date=g('pDate'); } } }
 /* ---------- REPORTES: Excel, PDF y archivo para tu asesor IA (rango de fechas a elección) ---------- */
-const TX_KIND={out:'Gasto',fix:'Gasto fijo',in:'Ingreso extra',rin:'Ingreso del plan',pay:'Pago de nómina',sob:'Ahorro del sobrante',sp:'Aporte a la casa',tr:'Movimiento entre cuentas',pk:'Entre bolsillos',dbi:'Préstamo que te hicieron',dbp:'Pago de una deuda tuya',sre:'Devolución de la casa',sga:'Aporte a meta de la casa',sgw:'Retiro de meta de la casa',plo:'Préstamo entre personas',prp:'Pago de préstamo entre personas',slo:'Préstamo de la casa',srp:'Reposición a la casa'};
+const TX_KIND={adj:'Corrección de saldo',out:'Gasto',fix:'Gasto fijo',in:'Ingreso extra',rin:'Ingreso del plan',pay:'Pago de nómina',sob:'Ahorro del sobrante',sp:'Aporte a la casa',tr:'Movimiento entre cuentas',pk:'Entre bolsillos',dbi:'Préstamo que te hicieron',dbp:'Pago de una deuda tuya',sre:'Devolución de la casa',sga:'Aporte a meta de la casa',sgw:'Retiro de meta de la casa',plo:'Préstamo entre personas',prp:'Pago de préstamo entre personas',slo:'Préstamo de la casa',srp:'Reposición a la casa'};
 const txKind = t => t.debtId&&isOut(t)?'Préstamo a otra persona':t.debtId&&t.type==='in'?'Te pagaron una deuda':(TX_KIND[t.type||'out']||'Gasto');
 const txCounts = t => isOut(t)||t.type==='fix'?'Gasto':t.type==='sp'?'Aporte a la casa':(t.type==='in'||t.type==='rin'||t.type==='pay')?'Ingreso':t.type==='sob'?'Ahorro':'No es gasto ni ingreso';
 const moodName = id => (MOODS.find(m=>m.id===id)||{}).name||'';
@@ -2085,6 +2093,11 @@ function aiText(){ const R=repRange(), D=repData(R.from,R.to), tot=D.gastos||1, 
   L.push(`## Movimientos${D.T.length>MAX?` (los últimos ${MAX} de ${D.T.length})`:''}`,'fecha;tipo;cuenta_como;pilar;subcategoria;monto;como_fue;nota',
     ...T.map(t=>[t.date,txKind(t),txCounts(t),isOut(t)?catById(t.cat).name:'',isOut(t)?(t.sub||''):'',Math.round(t.amount),moodName(t.mood),(t.note||'').replace(/[;\n]/g,',')].join(';')));
   return L.join('\n'); }
+// Pide el código de correcciones y, si es correcto, hace fn. Si aún no existe, primero lo crea.
+function withCorrCode(fn,title){
+  if(!S.settings.corrH){ toast('Primero crea tu código de correcciones'); setTimeout(()=>A.corrCode(),300); return; }
+  ask({title:'🔑 '+(title||'Código de correcciones'), text:'Escribe tu código para continuar.', value:'', ok:'Continuar'}, async ()=>{ const v=normCode($('#pIn').value), h=v?await sha('corr:'+v):''; closeModal();
+    if(h&&h===S.settings.corrH) setTimeout(fn,200); else toast('Ese código no es'); }); }
 function vMas(){
   const it=(t,i,b,s)=>`<button data-a="go" data-t="${t}"><i>${i}</i><div class="grow"><b>${b}</b><span class="xs mut">${s}</span></div><span class="mut">›</span></button>`;
   const w=S.wishes.filter(x=>x.status==='wait').length;
@@ -2099,6 +2112,7 @@ function vMas(){
     <p class="xs mut" style="margin-top:6px">${simple?'Solo lo esencial: cuánto te queda, anotar rápido, racha y tu semana.':'Todo: pilares, presupuestos, análisis, reflexión y más.'}</p>
     <div class="li" style="margin-top:6px"><span class="grow sm">📊 Racha y resumen semanal</span><button class="chip ${S.settings.weekly!==false?'on':''}" data-a="weeklyTog">${S.settings.weekly!==false?'Activado':'Apagado'}</button></div>
     ${isAdmin()?`<div class="li" style="background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:14px;padding:10px"><span class="grow sm"><b>🔑 Modo administrador</b><div class="xs mut">Puedes ver todos los disfraces en la tienda del cerdito (pestaña "🔑 Todos"), aunque no estén en temporada. Solo verlos: no se pueden comprar.</div><button class="link xs" data-a="adminNew">Cambiar mi código</button></span><button class="chip" data-a="adminOff">Desactivar</button></div>`:''}
+    <div class="li"><span class="grow sm">🔒 Código para borrar correcciones<div class="xs mut">${S.settings.corrH?'Creado. Sin él no se pueden borrar correcciones.':'Sin crear. Las correcciones no se pueden borrar sin él.'}</div></span><button class="chip" data-a="corrCode">${S.settings.corrH?'Cambiar':'Crear'}</button>${isAdmin()&&S.settings.corrH?`<button class="chip" data-a="corrReset">Quitar 🔑</button>`:''}</div>
     <div class="li"><span class="grow sm">🐾 Mascota (chanchito, gatico, perrito o conejito)</span><button class="chip ${S.settings.pigOn!==false?'on':''}" data-a="pigTog">${S.settings.pigOn!==false?'Activado':'Apagado'}</button></div>
     <div class="li"><span class="grow sm">🎉 Celebraciones al anotar (tipo juego)</span><button class="chip ${S.settings.celebrate!==false?'on':''}" data-a="celebTog">${S.settings.celebrate!==false?'Activado':'Apagado'}</button></div>
     <div class="li"><span class="grow sm">⚡ El botón + abre el anotado rápido</span><button class="chip ${S.settings.quickAdd!==false?'on':''}" data-a="quickTog">${S.settings.quickAdd!==false?'Activado':'Apagado'}</button></div></div>
@@ -2332,7 +2346,7 @@ function freqList(n=6){
   return [...m.values()].filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,n).map(x=>({note:x.last.note.trim(),amount:x.last.amount,cat:x.last.cat,sub:x.last.sub||'',acc:x.last.acc||''}));
 }
 // Racha: días seguidos con algo anotado
-function loggedDays(){ const days=new Set(); for(const t of S.tx){ if(t.type==='sob'||t.type==='pk'||t.start) continue; if(t.date&&t.date<=todayStr()) days.add(t.date); } return days; }
+function loggedDays(){ const days=new Set(); for(const t of S.tx){ if(t.type==='sob'||t.type==='pk'||t.type==='adj'||t.start) continue; if(t.date&&t.date<=todayStr()) days.add(t.date); } return days; }
 // Las rachas empiezan a contar desde esta fecha (pausa por las fiestas de velitas)
 const STREAK_START='2026-12-10';
 function streak(){
@@ -2403,8 +2417,10 @@ const curMon=()=>Number(todayStr().slice(5,7));
 function pigCol(){ const m=curMon(); return PIG_COLS[m]?Object.assign({m,items:PIG_ITEMS.filter(x=>x.m===m)},PIG_COLS[m]):null; }
 const inShop=it=>!it.m||it.m===curMon();
 const SHIELD_PRICE=10, SHIELD_MAX=2;
+// Regalos para todos (se reclaman solos una vez). restore: recupera UN día perdido de la racha sin gastar escudos.
+const PIG_GIFTS=[{id:'2026-12-19', coins:20, shieldsTo:2, restore:true, msg:'🎁 ¡Regalo! +20 monedas y 2 escudos para cuidar tu racha'}];
 const pigOn = () => !MY && S.settings.pigOn!==false;
-function pigState(){ const p=S.settings.pig||(S.settings.pig={name:'',owned:['bow'],worn:{head:'bow'},shields:0,shieldsBought:0,frozen:[]}); p.owned=p.owned||['bow']; p.worn=normWear(p.worn); p.frozen=p.frozen||[]; p.farm=p.farm||[]; return p; }
+function pigState(){ const p=S.settings.pig||(S.settings.pig={name:'',owned:['bow'],worn:{head:'bow'},shields:2,shieldsBought:0,frozen:[]}); p.owned=p.owned||['bow']; p.worn=normWear(p.worn); p.frozen=p.frozen||[]; p.farm=p.farm||[]; return p; }
 // Días anotados por ESTE cerdito (desde que llegó). El primero cuenta toda la historia.
 function pigDays(p){ p=p||pigState(); const b=p.born||''; let n=0; for(const d of loggedDays()) if(d>=b) n++; return n; }
 const dShortY = ds => { const d=parseD(ds); return d.getDate()+' '+MONTHS[d.getMonth()].slice(0,3)+' '+d.getFullYear(); };
@@ -2432,7 +2448,7 @@ function pigEconomy(){
   let bonus=0, run=0, prev=null; for(const d of [...all].sort()){ run=(prev&&addDays(prev,1)===d)?run+1:1; if(run%7===0) bonus+=7; prev=d; }
   const gifts=days.filter(d=>strHash(d+'🐷')%10===0).length*3;
   const spent=p.owned.reduce((a,id)=>a+((PIG_ITEMS.find(x=>x.id===id)||{}).p||0),0)+(p.shieldsBought||0)*SHIELD_PRICE;
-  const earned=10+days.length+bonus+gifts;
+  const earned=10+days.length+bonus+gifts+PIG_GIFTS.filter(g=>(p.gifts||[]).includes(g.id)).reduce((a,g)=>a+g.coins,0);
   return {coins:Math.max(0,earned-spent), earned, days:days.length, bonus, gifts};
 }
 function pigStage(n,pet){ const r=n>=100?{k:4,next:null,s:1.08}:n>=30?{k:3,next:100,s:1.04}:n>=7?{k:2,next:30,s:.98}:{k:1,next:7,s:.9}; r.name=petOf(pet||curPet()).P.st[r.k-1]; return r; }
@@ -2626,7 +2642,14 @@ function pigWidget(){
 }
 // Escudo: si ayer no anotaste y tienes escudos, cuida la racha solo
 function pigShieldCheck(){
-  if(!pigOn()) return; const p=pigState(), t=todayStr(); if(p.shChk===t) return; p.shChk=t;
+  if(!pigOn()) return; const p=pigState(), t=todayStr();
+  for(const G of PIG_GIFTS) if(!(p.gifts||[]).includes(G.id)){ p.gifts=(p.gifts||[]).concat([G.id]); p.shields=Math.max(p.shields||0,G.shieldsTo||0); let rest=false;
+    if(G.restore){ const days=loggedDays(), fr=new Set(p.frozen), ok=d=>days.has(d)||fr.has(d);
+      for(let i=1;i<=3;i++){ const d=addDays(t,-i), prev=addDays(d,-1); if(d<STREAK_START||prev<STREAK_START) break;
+        let after=true; for(let j=1;j<i;j++) if(!ok(addDays(t,-j))){ after=false; break; }
+        if(!ok(d)&&ok(prev)&&after){ p.frozen.push(d); rest=true; break; } } }
+    save(); setTimeout(()=>{ toast(G.msg+(rest?' · ¡y recuperamos tu racha!':'')); try{ confetti(); }catch(e){} },700); }
+  if(p.shChk===t) return; p.shChk=t;
   if(p.shields>0){ const days=loggedDays(), fr=new Set(p.frozen), ok=d=>d<STREAK_START||days.has(d)||fr.has(d); let used=0;
     // Huecos de 1 o 2 días justo antes de hoy, con racha viva antes del hueco
     for(const gap of [1,2]){ const miss=[...Array(gap)].map((_,i)=>addDays(t,-(i+1)));
@@ -2982,6 +3005,34 @@ function renderModal(){
     <p class="sm"><b>1.</b> Escribe el código que te dieron.</p><input class="f" id="pjCode" inputmode="numeric" maxlength="6" placeholder="000000" value="${esc(d.code||'')}" style="font-size:1.6rem;letter-spacing:.3em;text-align:center">
     <p class="sm" style="margin-top:12px"><b>2.</b> Toca <b>Continuar</b>: se abre una ventana de Google Drive con los archivos que te compartieron. Toca <b>"Mi Kakeibo · Finanzas de …"</b> y luego <b>Seleccionar</b>. Solo se hace esta vez.</p>
     <button class="btn full" data-a="peerPick" style="margin-top:8px">Continuar</button>`;
+  else if(k==='spcuadre'){ const dd=Spaces.data(ui.space), cur=spStats(dd,ui.month).fondo, nm=esc(dd.meta.name);
+    if(d.step!==2) body=`<div class="between" style="margin-bottom:8px"><h2>🏦 Cuadrar el fondo</h2><button class="ib" data-a="closeModal">✕</button></div>
+      <p class="xs mut">Mira cuánta plata hay de verdad para ${nm} (en el banco, el bolsillo o en efectivo) y escríbela.</p>
+      <label class="l">¿Cuánto hay hoy? <span class="mut">(la app dice ${fmt(cur)})</span></label><input class="f money" id="scAmt" data-money inputmode="numeric" placeholder="$ 0">
+      <button class="btn full" data-a="scNext" style="margin-top:14px">Cuadrar</button>`;
+    else { const diff=d.diff;
+      body=`<div class="between" style="margin-bottom:8px"><h2>🏦 Resultado</h2><button class="ib" data-a="closeModal">✕</button></div>
+      ${!diff?`<div class="card" style="text-align:center"><div style="font-size:2.4rem">🎯</div><b>¡Todo cuadra!</b><div class="xs mut">Lo anotado coincide con lo que hay.</div></div>`
+      :diff>0?`<div class="card" style="padding:12px"><b>Hay ${fmt(diff)} menos de lo anotado</b><div class="xs mut" style="margin:4px 0 8px">¿Fueron gastos de la casa que no se anotaron?</div>
+          <div class="chips"><button class="chip ${d.mode==='g'?'on':''}" data-a="scMode" data-v="g">🛒 Gastos sin anotar</button><button class="chip ${d.mode==='aj'?'on':''}" data-a="scMode" data-v="aj">🔧 Solo corregir el saldo</button></div>
+          ${d.mode==='g'?`<div class="chips" style="margin-top:8px">${SP_CATS.map(c=>`<button class="chip ${d.cat===c.id?'on':''}" data-a="scCat" data-v="${c.id}">${c.e} ${c.n}</button>`).join('')}</div>`:''}</div>`
+      :`<div class="card" style="padding:12px"><b>Hay ${fmt(-diff)} más de lo anotado</b><div class="xs mut" style="margin:4px 0 8px">¿Fue un aporte que no se anotó?</div>
+          <div class="chips"><button class="chip ${d.mode==='ap'?'on':''}" data-a="scMode" data-v="ap">💰 Aporte sin anotar (de los dos)</button><button class="chip ${d.mode==='aj'?'on':''}" data-a="scMode" data-v="aj">🔧 Solo corregir el saldo</button></div></div>`}
+      ${diff&&d.mode==='aj'?'<p class="xs mut" style="margin:8px 2px">🔧 Queda en los movimientos de la casa como "Corrección del fondo" (los dos la ven) y no se puede borrar sin código.</p>':''}
+      <button class="btn full" data-a="scSave" style="margin-top:10px">${diff?'Listo, cuadrar':'Cerrar'}</button>`; } }
+  else if(k==='spadjv'){ const dd=Spaces.data(ui.space), x=dd.items.find(i=>i.id===d.id);
+    body=x?`<div class="between" style="margin-bottom:8px"><h2>🔧 Corrección del fondo</h2><button class="ib" data-a="closeModal">✕</button></div>
+      <div class="card" style="margin:0"><div class="li"><span class="grow sm">La hizo</span><b>${x.by===myEmail()?'Tú':esc(spName(dd,x.by))}</b></div><div class="li"><span class="grow sm">Fecha</span><b>${shortDay(x.date)}</b></div>
+      <div class="li"><span class="grow sm">La app decía</span><b>${fmt(x.oldBal||0)}</b></div><div class="li"><span class="grow sm">Quedó en</span><b>${fmt(x.newBal||0)}</b></div><div class="li"><span class="grow sm">Diferencia</span><b>${x.dir==='+'?'+':'−'}${fmt(x.amount)}</b></div></div>
+      <p class="xs mut" style="margin:10px 2px">🔒 Las correcciones no se pueden editar ni borrar. Solo se borran con tu código de correcciones.</p>
+      <div class="grid2"><button class="btn ghost" data-a="closeModal">Cerrar</button><button class="btn ghost" data-a="spAdjDel" data-id="${x.id}" style="color:var(--bad);border-color:var(--bad)">🔑 Borrar con código</button></div>`:''; }
+  else if(k==='adjv'){ const t=S.tx.find(x=>x.id===d.id), ac=t?accById(t.acc||t.to):null;
+    body=t?`<div class="between" style="margin-bottom:8px"><h2>🔧 Corrección de saldo</h2><button class="ib" data-a="closeModal">✕</button></div>
+      <div class="card" style="margin:0"><div class="li"><span class="grow sm">Cuenta</span><b>${ac?esc(ac.name):'—'}</b></div><div class="li"><span class="grow sm">Fecha</span><b>${shortDay(t.date)}</b></div>
+      <div class="li"><span class="grow sm">${ac&&ac.type==='cre'?'La deuda decía':'La app decía'}</span><b>${fmt(t.oldBal||0)}</b></div><div class="li"><span class="grow sm">Quedó en</span><b>${fmt(t.newBal||0)}</b></div>
+      <div class="li"><span class="grow sm">Diferencia</span><b>${t.to?'+':'−'}${fmt(t.amount)}</b></div></div>
+      <p class="xs mut" style="margin:10px 2px">🔒 Las correcciones no se pueden editar ni borrar, para que siempre quede registro de cuándo y cuánto se ajustó. Solo se borran con tu código de correcciones.</p>
+      <div class="grid2"><button class="btn ghost" data-a="closeModal">Cerrar</button><button class="btn ghost" data-a="adjDel" data-id="${t.id}" style="color:var(--bad);border-color:var(--bad)">🔑 Borrar con código</button></div>`:''; }
   else if(k==='debt') body=mDebt(d);
   else if(k==='debtv') body=mDebtView(d);
   else if(k==='debtpay') body=mDebtPay(d);
@@ -3043,6 +3094,7 @@ const A = {
   openMonth:d=>{ ui.month=d.m; ui.stack=[]; ui.tab='resumen'; render(); scrollTo(0,0); },
   add:()=>ui.space?openSpAdd():(S.settings.quickAdd===false?openAdd():openQuick()),
   edit:d=>{ const t=S.tx.find(x=>x.id===d.id);
+    if(t&&t.type==='adj'){ openModal('adjv',{id:t.id}); return; }
     if(t&&t.debtId&&(S.debts||[]).some(x=>x.id===t.debtId)){ openModal('debtv',{id:t.debtId}); return; }
     if(t&&t.type==='zero'){ if(confirm('¿Quitar "No gasté nada" de este día?')){ S.tx=S.tx.filter(x=>x.id!==t.id); save(); render(); } return; }
     if(t&&t.type==='pk'){ ask({title:'Movimiento entre bolsillos', text:'Mover '+fmt(t.amount)+' no cambió tu saldo. ¿Quieres deshacerlo? La plata vuelve a donde estaba.', ok:'Deshacer', danger:true, noInput:true}, ()=>{ S.tx=S.tx.filter(x=>x.id!==t.id); save(); closeModal(); render(); toast('Movimiento deshecho'); }); return; }
@@ -3129,7 +3181,7 @@ const A = {
   },
   adjAcc:d=>{ const a=accById(d.id); if(!a) return;
     ask({title:a.type==='cre'?'¿Cuánto debes hoy en '+a.name+'?':'¿Cuánto tienes hoy en '+a.name+'?', text:'Mira el saldo en la app del banco y escríbelo. La diferencia se ajusta sin contarla como gasto.', money:true, value:fmtIn(Math.max(0,accBal(a))), ok:'Corregir'},
-      ()=>{ const v=parseAmt($('#pIn').value); a.start=startFor(a.type,a.id,v); save(); closeModal(); render(); toast('✅ Saldo corregido'); }); },
+      ()=>{ const v=parseAmt($('#pIn').value); const ok=addAdj(a,v); save(); closeModal(); render(); toast(ok?'✅ Saldo corregido (queda en Movimientos)':'🎯 Ya cuadraba'); }); },
   delAcc:d=>{ const a=accById(d.id); if(!a||!confirm('¿Eliminar '+a.name+'? Sus movimientos se conservan y quedan "sin cuenta" (los puedes pasar a otra cuenta).')) return;
     S.accounts=S.accounts.filter(x=>x.id!==a.id);
     S.tx=S.tx.map(t=>t.acc===a.id||t.to===a.id?Object.assign({},t,t.acc===a.id?{acc:''}:{},t.to===a.id?{to:''}:{}):t);
@@ -3211,6 +3263,24 @@ const A = {
   repPdf:()=>{ try{ doPdf(); }catch(e){ console.error(e); toast('No se pudo crear el PDF'); } },
   repAi:()=>{ const R=repRange(); shareOrDownload(new Blob([aiText()],{type:'text/plain;charset=utf-8'}),`mi-kakeibo-para-asesor-ia-${R.from}_a_${R.to}.txt`); },
   repAiCopy:async()=>{ try{ await navigator.clipboard.writeText(aiText()); toast('📋 Copiado. Pégalo en el chat de la IA'); }catch(e){ toast('No se pudo copiar; usa "Descargar archivo"'); } },
+  spCuadre:()=>openModal('spcuadre',{step:1}),
+  scNext:()=>{ const v=parseAmt(($('#scAmt')||{}).value||''); const dd=Spaces.data(ui.space), cur=spStats(dd,ui.month).fondo, diff=Math.round(cur-v); openModal('spcuadre',{step:2, real:v, cur, diff, mode:diff>0?'g':'ap', cat:'otr'}); },
+  scMode:d=>{ ui.modal.data.mode=d.v; renderModal(); },
+  scCat:d=>{ ui.modal.data.cat=d.v; renderModal(); },
+  scSave:()=>{ const md=ui.modal.data, sp=Spaces.get(ui.space), dd=Spaces.data(sp.id), t=todayStr(), me=myEmail();
+    if(md.diff){ const base={id:uid(), date:t, by:me, ts:Date.now()};
+      if(md.mode==='aj') dd.items.push(Object.assign(base,{kind:'aj', amount:Math.abs(md.diff), dir:md.diff>0?'-':'+', oldBal:md.cur, newBal:md.real, note:'Corrección del fondo'}));
+      else if(md.mode==='g') dd.items.push(Object.assign(base,{kind:'g', amount:md.diff, cat:md.cat||'otr', paidBy:'fund', note:'Gastos sin anotar (cuadre)'}));
+      else dd.items.push(Object.assign(base,{kind:'ap', amount:-md.diff, who:'__all', note:'Aporte sin anotar (cuadre)'}));
+      Spaces.save(sp.id); }
+    closeModal(); render(); toast(md.diff?'🏦 Fondo cuadrado':'🎯 Todo cuadraba'); },
+  spAdjView:d=>openModal('spadjv',{id:d.id}),
+  spAdjDel:d=>withCorrCode(()=>{ const sp=Spaces.get(ui.space), dd=Spaces.data(sp.id); dd.items=dd.items.filter(x=>x.id!==d.id); Spaces.save(sp.id); closeModal(); render(); toast('Corrección borrada'); }),
+  adjDel:d=>withCorrCode(()=>{ S.tx=S.tx.filter(x=>x.id!==d.id); save(); closeModal(); render(); toast('Corrección borrada'); }),
+  corrCode:()=>{ const had=!!S.settings.corrH;
+    const setNew=()=>ask({title:'🔒 '+(had?'Código nuevo':'Crea tu código de correcciones'), text:'Con este código (y solo con él) se pueden borrar correcciones de saldo. Mínimo 4 letras o números. Guárdalo bien.', value:'', ok:'Guardar'}, async ()=>{ const v=normCode($('#pIn').value); if(v.length<4){ toast('Mínimo 4 letras o números'); return; } S.settings.corrH=await sha('corr:'+v); save(); closeModal(); render(); toast('🔒 Código de correcciones guardado'); });
+    if(had) withCorrCode(setNew,'Escribe tu código actual'); else setNew(); },
+  corrReset:()=>{ if(!isAdmin()) return; ask({title:'¿Quitar el código de correcciones?', text:'Modo administrador: sirve si se te olvidó. Después puedes crear uno nuevo.', ok:'Quitar', noInput:true}, ()=>{ delete S.settings.corrH; save(); closeModal(); render(); toast('Código quitado'); }); },
   debtTab:d=>{ ui.debtTab=d.v; render(); },
   debtNew:d=>{ const da=defaultAcc(), pa=personalAccs().filter(a=>a.type!=='cre'&&!a.noCount); openModal('debt',{dir:d.d, how:'plata', acc:(pa.find(a=>a.id===da)||pa[0]||{}).id||'__old'}); },
   debtHow:d=>{ readDebt(); ui.modal.data.how=d.v; renderModal(); },
@@ -3285,7 +3355,7 @@ const A = {
     for(const r of md.res||[]){ const a=accById(r.acc); if(!a) continue;
       if(r.diff>0) S.tx.push({id:uid(),type:'out',amount:r.diff,cat:r.cat,sub:r.sub,acc:a.id,note:r.sub==='Sin detallar'?'Gastos sin anotar (cuadre con el banco)':'Gastos sin anotar · '+r.sub,cq:true,date:t,ts:Date.now()});
       else if(r.mode==='in') S.tx.push({id:uid(),type:'in',amount:-r.diff,acc:a.id,note:'Ingreso sin anotar (cuadre con el banco)',cq:true,date:t,ts:Date.now()});
-      else a.start=startFor(a.type,a.id,md.vals[a.id]); }
+      else addAdj(a,md.vals[a.id]); }
     S.settings.lastCuadre=t; save(); closeModal(); render(); toast((md.res||[]).length?'🏦 Cuentas cuadradas con el banco':'🎯 Todo cuadraba'); },
   fixReview:()=>{ const L=badDates(); openModal('fixdates',{L, pick:Object.fromEntries(L.map(x=>[x.id,x.c]))}); },
   fdTog:d=>{ fdRead(); const P=ui.modal.data.pick, x=ui.modal.data.L.find(y=>y.id===d.id); P[d.id]=P[d.id]?'':x.c; renderModal(); },
@@ -3416,7 +3486,7 @@ const A = {
     }
     closeModal(); render(); toast(f.kind==='g'?'🏠 Gasto de la casa guardado':f.kind==='ini'?'🏁 Saldo inicial guardado':f.kind==='lo'||f.kind==='pl'?'🤝 Préstamo anotado':f.kind==='rp'?'🤝 Reposición anotada':f.kind==='pr'?'💸 Pago anotado':'💰 Aporte guardado');
   },
-  spDel:()=>{ const f=ui.sform, sp=Spaces.get(ui.space), d=Spaces.data(sp.id); if(!confirm('¿Eliminar este movimiento del espacio? También desaparece para la otra persona.')) return;
+  spDel:()=>{ const f=ui.sform, sp=Spaces.get(ui.space), d=Spaces.data(sp.id); if(d.items.some(x=>x.id===f.id&&x.kind==='aj')){ toast('🔒 Las correcciones solo se borran con código'); return; } if(!confirm('¿Eliminar este movimiento del espacio? También desaparece para la otra persona.')) return;
     d.items=d.items.filter(x=>x.id!==f.id); Spaces.save(sp.id);
     const before=S.tx.length; S.tx=S.tx.filter(t=>t.spaceRef!==f.id); if(S.tx.length!==before) save();
     closeModal(); render(); toast('Eliminado'); },
@@ -3722,7 +3792,7 @@ async function doBackup(){
 function doCsv(){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=[['Fecha','Tipo','Pilar','Subcategoría','Monto','Nota','Cómo fue','Cuenta'].join(';')];
-  [...S.tx].sort((a,b)=>a.date<b.date?-1:1).forEach(t=>rows.push([t.date,({dbi:'Préstamo que te hicieron',dbp:'Pago de una deuda tuya',zero:'Día sin gastos',sre:'Devolución de la casa',sga:'Aporte a meta de la casa',sgw:'Retiro de meta de la casa',plo:'Préstamo entre personas',prp:'Pago de préstamo entre personas',slo:'Préstamo de la casa',srp:'Reposición a la casa',pk:'Entre bolsillos',sob:'Ahorro del sobrante',sp:'Pago de la casa',pay:'Pago de nómina',in:'Ingreso extra',rin:'Ingreso del plan',tr:'Movimiento entre cuentas',fix:'Gasto fijo'})[t.type]||'Gasto',isOut(t)?catById(t.cat).name:'',t.sub||'',t.amount,t.note||'',moodById(t.mood)?.name||'',accLabel(accById(t.acc))].map(q).join(';')));
+  [...S.tx].sort((a,b)=>a.date<b.date?-1:1).forEach(t=>rows.push([t.date,({adj:'Corrección de saldo',dbi:'Préstamo que te hicieron',dbp:'Pago de una deuda tuya',zero:'Día sin gastos',sre:'Devolución de la casa',sga:'Aporte a meta de la casa',sgw:'Retiro de meta de la casa',plo:'Préstamo entre personas',prp:'Pago de préstamo entre personas',slo:'Préstamo de la casa',srp:'Reposición a la casa',pk:'Entre bolsillos',sob:'Ahorro del sobrante',sp:'Pago de la casa',pay:'Pago de nómina',in:'Ingreso extra',rin:'Ingreso del plan',tr:'Movimiento entre cuentas',fix:'Gasto fijo'})[t.type]||'Gasto',isOut(t)?catById(t.cat).name:'',t.sub||'',t.amount,t.note||'',moodById(t.mood)?.name||'',accLabel(accById(t.acc))].map(q).join(';')));
   shareOrDownload(new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv'}),fileName('csv'));
 }
 $('#fileIn').addEventListener('change',async e=>{
